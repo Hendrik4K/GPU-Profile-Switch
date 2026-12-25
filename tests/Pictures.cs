@@ -22,19 +22,21 @@ namespace GpuProfileSwitch
             };
             for (int i = 0; i < states.Length; i++) Save(states[i], Path.Combine(dir, "state-" + (i + 1) + ".png"));
 
-            // One round, ten pictures per second: P3 → P4 → P1 (boost), then P2 → P3.
+            // One round, ten pictures per second: P3 → P4 → P1 (boost), then P2 → P3. Every profile has a name.
             var s = new Selection(); var v = new ValueView(); var m = new MarkView(); int arrow = 0; var c = new CardState { Active = 3, Used = 15 }; int next = 0; double due = 0;
-            var press = new[] { 12, 20, 80, 88 };
-            for (int f = 0; f < 142; f++)
+            var press = new[] { 12, 20, 100, 108 }; var name = new IntroView(); var names = new[] { "", "Boost", "Games", "Standard", de ? "Leise" : "Quiet" }; int applied = 0; bool named = false;
+            for (int f = 0; f < 188; f++)
             {
                 double t = 100 + f * .1;
                 if (due > 0 && t >= due) { c.Active = next; due = 0; }
                 int go = s.Step(t, c, ""); if (go != 0) { next = go; due = t + .3; }
                 if (Array.IndexOf(press, f) >= 0) { int before = s.Pick != 0 ? s.Pick : c.Active; s.Press(t, c); arrow = s.Pick == 0 ? 0 : Clock[s.Pick] > Clock[before] ? 1 : -1; }
                 int slot = s.Pick != 0 ? s.Pick : c.Active; double wave = Math.Sin(f / 7 * 2.1) * .008;
-                v.Set(t, s.Preview ? saved(slot, true) : Text(Math.Round(Clock[slot] * (.985 + wave) / 15) * 15, Volt[slot] * (.99 + wave / 2), de, false), s.Preview, false);
+                if (s.Applied != applied) { applied = s.Applied; name.Start(t, names[slot], v.Shown(t), true); }
+                if (s.Preview) name.Cancel();
+                v.Set(t, s.Preview ? saved(slot, true) : Text(Math.Round(Clock[slot] * (.985 + wave) / 15) * 15, Volt[slot] * (.99 + wave / 2), de, false), s.Preview, named); named = name.Active(t);
                 m.Set(t, s.Pick != 0 ? arrow : 0, slot, slot == 1, false);
-                Save(new TileData { Arrow = m.Arrow, OldArrow = m.OldArrow, OldBoost = m.OldBoost, Direction = m.Direction, Slide = m.Slide(t), Pick = slot, Active = c.Active, Boost = slot == 1, RingBoost = c.Active == 1, Progress = s.Ring(t), LoadAlpha = s.LoadAlpha(t), RestAlpha = s.RestAlpha(t), V = v.Shown(t), From = v.From(t), To = v.To(t) },
+                Save(new TileData { Arrow = m.Arrow, OldArrow = m.OldArrow, OldBoost = m.OldBoost, Direction = m.Direction, Slide = m.Slide(t), Pick = slot, Active = c.Active, Boost = slot == 1, RingBoost = c.Active == 1, Progress = s.Ring(t), LoadAlpha = s.LoadAlpha(t), RestAlpha = s.RestAlpha(t), V = name.Shown(t, v.Shown(t)), Old = name.Before(t, v.Shown(t)), Flip = name.Flip(t), From = v.From(t), To = v.To(t), RollClock = v.Clock(t), RollVolt = v.Volt(t) },
                      Path.Combine(dir, "film-" + f.ToString("000") + ".png"));
             }
             return 0;

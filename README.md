@@ -18,13 +18,16 @@ See which saved profile is on your graphics card, its clock and its voltage, and
 
 - **Press** to select the next saved profile. Nothing is switched yet: the number is grey and the white ring fills up.
 - **Arrow:** while you choose, an arrow takes the place of the jet. Green and up means a higher clock than the profile shown just before, red and down a lower one. The jet comes back once the profile is applied or nothing is selected any more. If the clocks are the same or cannot be read, the jet stays.
-- **Press again** while the ring fills: the next profile is selected. The ring stays where it is for a moment and then goes on, so you always have the full time after your last press.
+- **Press again** while the ring fills: the next profile is selected. The digits roll to its clock. The ring brakes, runs back a little and then goes on, so you always have the full time after your last press.
+- **Slower return:** set how fast the ring runs back, from the filling speed (0 %) down to no return at all (100 %). Then the ring stops when you press again and fills up from there. It is always full exactly one ring time after your last press. 25 % is the standard.
 - **Ring full** (3 seconds, adjustable from 1 to 10): the profile is applied, exactly once.
 - **Back at the active profile:** the ring runs back, nothing is switched.
 - **Red jet, ring and number:** your boost profile is on the card. While it is only selected, its number is a reddish grey. You choose which profile that is in the key's settings.
 - **MHz or percent:** a switch in the settings shows the clock in percent of the original clock you enter. That is only the clock, not the speed in games.
+- **Names:** give each profile a name of up to 12 characters in the settings, for example *Boost* or *Quiet*. *While choosing* sets what you see while you press through the profiles: the clock, clock and voltage, or the name.
+- **Value preview:** once the profile is applied, the key shows what you have not seen yet. If you chose by name, that is first the clock, then the voltage, then both together. If you chose by clock, it is the name for a moment and then the values. Switch it off and the values are there at once. It needs a name for the profile.
 - Empty profiles are skipped.
-- **Clock and voltage:** while you choose, the key shows the highest clock saved in the selected profile, large. A switch in the settings adds its voltage. Once the profile is on the card, real readings take over. If the saved values cannot be read for certain, the key shows "–".
+- **Clock and voltage:** while you choose, the key shows the highest clock saved in the selected profile, large. Pick *Clock and voltage* under *While choosing* to see its voltage too. Switch off *Voltage* and the key only ever shows the clock. Once the profile is on the card, real readings take over. If you would rather see the saved maximum there too, choose **Saved maximum** under *Active profile* in the settings. Settings that match no profile always show real readings. If the saved values cannot be read for certain, the key shows "–".
 
 After switching, the key checks the card. If the profile does not arrive, it shows the real one and a short message. A selection is dropped when the profile changes elsewhere, the key leaves the screen or the PC is locked.
 

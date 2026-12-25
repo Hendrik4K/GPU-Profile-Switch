@@ -18,13 +18,16 @@ Sieh, welches gespeicherte Profil auf deiner Grafikkarte liegt, dazu Takt und Sp
 
 - **Antippen** wählt das nächste gespeicherte Profil. Umgeschaltet wird noch nichts: Die Nummer ist grau, der weiße Kreis füllt sich.
 - **Pfeil:** Beim Auswählen steht ein Pfeil an der Stelle des Fliegers. Grün nach oben heißt mehr Takt als beim Profil, das gerade noch zu sehen war, rot nach unten weniger. Der Flieger kommt zurück, sobald das Profil geladen ist oder nichts mehr ausgewählt ist. Ist der Takt gleich oder nicht lesbar, bleibt der Flieger stehen.
-- **Nochmal antippen**, solange sich der Kreis füllt: Das nächste Profil ist gewählt. Der Kreis bleibt kurz stehen und läuft dann weiter, du hast nach dem letzten Tippen also immer die volle Zeit.
+- **Nochmal antippen**, solange sich der Kreis füllt: Das nächste Profil ist gewählt. Die Ziffern rollen auf seinen Takt. Der Kreis bremst, läuft ein Stück zurück und dann weiter, du hast nach dem letzten Tippen also immer die volle Zeit.
+- **Rücklauf langsamer:** Damit stellst du ein, wie schnell der Kreis zurückläuft, vom Fülltempo (0 %) bis zu gar nicht mehr (100 %). Dann bleibt der Kreis beim nächsten Druck stehen und füllt sich von dort zu Ende. Voll ist er immer genau eine Füllzeit nach deinem letzten Druck. Vorgabe sind 25 %.
 - **Kreis voll** (3 Sekunden, einstellbar von 1 bis 10): Das Profil wird geladen, genau einmal.
 - **Wieder beim aktiven Profil:** Der Kreis läuft zurück, es wird nichts umgeschaltet.
 - **Flieger, Kreis und Nummer rot:** Dein Boost-Profil liegt auf der Karte. Solange es nur ausgewählt ist, ist seine Nummer rötlich grau. Welches Profil das ist, legst du in den Einstellungen der Taste fest.
 - **MHz oder Prozent:** Ein Schalter in den Einstellungen zeigt den Takt in Prozent vom Originaltakt, den du einträgst. Das ist nur der Takt, nicht die Leistung in Spielen.
+- **Namen:** Gib jedem Profil in den Einstellungen einen Namen mit bis zu 12 Zeichen, zum Beispiel *Boost* oder *Leise*. Unter *Beim Durchtippen* wählst du, was du beim Auswählen siehst: Takt, Takt und Volt oder den Namen.
+- **Wertevorschau:** Ist das Profil geladen, zeigt die Taste das, was du noch nicht gesehen hast. Hast du nach Namen ausgewählt, kommt erst der Takt, dann die Volt, dann beides zusammen. Hast du nach Takt ausgewählt, kommt kurz der Name und dann die Werte. Ist sie aus, stehen die Werte sofort da. Dafür braucht das Profil einen Namen.
 - Leere Profile werden übersprungen.
-- **Takt und Spannung:** Beim Auswählen steht groß der Maximaltakt aus dem gewählten Profil. Ein Schalter in den Einstellungen zeigt die Spannung dazu. Sobald das Profil auf der Karte liegt, kommen die echten Messwerte. Sind die gespeicherten Werte nicht sicher lesbar, steht dort „–“.
+- **Takt und Spannung:** Beim Auswählen steht groß der Maximaltakt aus dem gewählten Profil. Mit *Takt und Volt* unter *Beim Durchtippen* siehst du auch die Spannung. Schaltest du *Volt* aus, zeigt die Taste überall nur den Takt. Sobald das Profil auf der Karte liegt, kommen die echten Messwerte. Willst du dort lieber auch die gespeicherten Maximalwerte sehen, wähl in den Einstellungen unter *Aktives Profil* **Maximalwerte**. Eigene Werte, die zu keinem Profil passen, zeigen immer Messwerte. Sind die gespeicherten Werte nicht sicher lesbar, steht dort „–“.
 
 Nach dem Umschalten prüft die Taste die Karte. Kommt das Profil nicht an, zeigt sie wieder das echte und kurz eine Meldung. Eine Auswahl verfällt, wenn das Profil anderswo gewechselt wird, die Taste vom Bildschirm verschwindet oder der PC gesperrt wird.
 

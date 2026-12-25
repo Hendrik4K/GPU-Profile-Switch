@@ -21,8 +21,13 @@ namespace GpuProfileSwitch
         public int Arrow, OldArrow, Direction; public bool OldBoost; public double Slide = 1;   // 0 = jet, 1 = up, -1 = down, and the way in; see MarkView
         public double Progress, LoadAlpha = 1, RestAlpha = 1;   // the white ring that fills, and the full one of the active profile
         public Values V; public double From, To = 1;            // clock and voltage, and the visible part of them while they are wiped
+        public Digit[] RollClock, RollVolt;                     // rolling digits instead of the text, null = at rest; see RollView
+        static string Roll(Digit[] d) { return d == null ? "" : string.Concat(d.Select(x => "" + x.Upper + x.Lower + (int)Math.Round(x.Part * 60) + ";")); }
+        public Shift Shift;                                     // V pushes out another text, null = at rest
+        public Values Old; public double Flip = 1;              // the text that turns away while V turns in; see IntroView
+        public double Alpha = 1;                                // how visible the text is
         public string Hint = "";
-        public string Signature { get { return Mode + "|" + Pick + "|" + Active + "|" + Boost + RingBoost + "|" + Arrow + (Slide < 1 ? "/" + OldArrow + OldBoost + Direction + (int)Math.Round(Slide * 60) : "") + "|" + (LoadAlpha > 0 ? (int)Math.Round(Progress * 240) : 0) + "|" + (int)Math.Round(LoadAlpha * 20) + "|" + (int)Math.Round(RestAlpha * 20) + "|" + V.Clock + V.Unit + "|" + (V.Large ? "large" : V.Volt) + "|" + (int)Math.Round(From * 60) + "|" + (int)Math.Round(To * 60) + "|" + Hint; } }
+        public string Signature { get { return Mode + "|" + Pick + "|" + Active + "|" + Boost + RingBoost + "|" + Arrow + (Slide < 1 ? "/" + OldArrow + OldBoost + Direction + (int)Math.Round(Slide * 60) : "") + "|" + (LoadAlpha > 0 ? (int)Math.Round(Progress * 240) : 0) + "|" + (int)Math.Round(LoadAlpha * 20) + "|" + (int)Math.Round(RestAlpha * 20) + "|" + (int)Math.Round(Alpha * 20) + "|" + (Flip < 1 ? (int)Math.Round(Flip * 90) + "/" + Old.Clock + Old.Volt + Old.Title + "/" : "") + V.Title + V.Clock + V.Unit + "|" + (V.Large ? "large" : V.Volt) + "|" + (int)Math.Round(From * 60) + "|" + (int)Math.Round(To * 60) + "|" + Roll(RollClock) + "|" + Roll(RollVolt) + "|" + (Shift == null ? "" : Shift.Upper.Title + Shift.Upper.Clock + "/" + Shift.Lower.Title + Shift.Lower.Clock + (int)Math.Round(Shift.Part * 60) + Roll(Shift.UpperRoll) + Roll(Shift.LowerRoll)) + "|" + Hint; } }
     }
 
     static class Tile
@@ -105,6 +110,7 @@ namespace GpuProfileSwitch
         {
             int a = (int)(255 * Math.Max(0, Math.Min(1, alpha)));
             if (a == 0 || progress <= 0) return;
+            progress = Math.Max(progress, .001);            // GDI+ throws "out of memory" for an arc that is almost a point
             using (var pen = new Pen(Color.FromArgb(a, c), 4.5f) { StartCap = LineCap.Round, EndCap = LineCap.Round })
                 if (progress >= 1) g.DrawEllipse(pen, Round); else g.DrawArc(pen, Round, -90, (float)(360 * progress));
         }
@@ -128,10 +134,85 @@ namespace GpuProfileSwitch
                     }
         }
 
+        // Clock and voltage, the clock alone and large, or the name of the profile. turn: how wide a character with its middle at
+        // x is right now, 0 … 1; null = everything is at rest.
+        static void Readings(Graphics g, Values v, Func<float, double> turn, Digit[] clock = null, Digit[] volt = null)
+        {
+            if (v.Title != null) { Title(g, v.Title, turn); return; }
+            bool alone = v.Unit == "V";                      // the voltage alone, in its colours
+            Color cc = v.Clock == null ? Grey : alone ? Yellow : Purple;
+            if (v.Large) Column(g, v.Clock ?? "–", v.Clock == null ? "" : v.Unit, 131, 44, 20, cc, v.Clock != null && alone ? Orange : cc, turn, clock);
+            else
+            {
+                Column(g, v.Clock ?? "–", v.Clock == null ? "" : v.Unit, 113, 27, 16, cc, cc, turn, clock);
+                Column(g, v.Volt ?? "–", v.Volt == null ? "" : "V", 137, 27, 16, v.Volt == null ? Grey : Yellow, v.Volt == null ? Grey : Orange, turn, volt);
+            }
+        }
+
+        // Two texts on their way up or down below the ring, soft at both edges while they move.
+        static void Shifted(Graphics g, Shift s)
+        {
+            const float Y = 90, H = S - Y;
+            var old = g.Save(); g.SetClip(new RectangleF(0, Y, S, H), CombineMode.Intersect);
+            for (int n = 0; n < 2; n++)
+            {
+                double off = n - s.Part; if (Math.Abs(off) >= .98) continue;
+                var o = g.Save(); g.TranslateTransform(0, (float)off * H); Readings(g, n == 0 ? s.Upper : s.Lower, null, n == 0 ? s.UpperRoll : s.LowerRoll); g.Restore(o);
+            }
+            int a = (int)(255 * Math.Sin(Math.PI * Math.Max(0, Math.Min(1, s.Part)))); const float E = 12;
+            if (a > 0) foreach (bool top in new[] { true, false })
+            {
+                var r = new RectangleF(0, top ? Y : S - E, S, E); Color dark = Color.FromArgb(a, 0, 0, 0);
+                using (var br = new LinearGradientBrush(new RectangleF(0, r.Y - 1, S, E + 2), top ? dark : Color.Transparent, top ? Color.Transparent : dark, LinearGradientMode.Vertical)) g.FillRectangle(br, r);
+            }
+            g.Restore(old);
+        }
+
+        // Where each character of a text begins at 1 px, and where the last one ends.
+        static float[] Steps(Graphics g, FontFamily ff, string[] chars)
+        {
+            var x = new float[chars.Length + 1]; string s = "";
+            using (var f = new Font(ff, 100, FontStyle.Bold, GraphicsUnit.Pixel)) using (var fmt = new StringFormat(StringFormat.GenericTypographic) { FormatFlags = StringFormatFlags.MeasureTrailingSpaces | StringFormatFlags.NoWrap | StringFormatFlags.NoClip })
+                for (int i = 0; i < chars.Length; i++) { s += chars[i]; x[i + 1] = g.MeasureString(s, f, PointF.Empty, fmt).Width / 100; }
+            return x;
+        }
+
+        static string[] Chars(string s) { var l = new List<string>(); var e = StringInfo.GetTextElementEnumerator(s); while (e.MoveNext()) l.Add((string)e.Current); return l.ToArray(); }
+
+        // Turned around its own vertical middle. False = nothing to draw: seen from the side, or a space.
+        static bool Turn(GraphicsPath p, Func<float, double> turn)
+        {
+            if (p.PointCount == 0) return false;        // a space
+            if (turn == null) return true;
+            var b = p.GetBounds(); if (b.Width <= 0) return false;
+            float mid = b.X + b.Width / 2, w = (float)turn(mid);
+            if (w < .04f) return false;
+            using (var m = new Matrix()) { m.Translate(mid, 0); m.Scale(w, 1); m.Translate(-mid, 0); p.Transform(m); }
+            return true;
+        }
+
+        // The name, white, in the middle of the space below the ring, smaller until it fits.
+        static void Title(Graphics g, string text, Func<float, double> turn)
+        {
+            var chars = Chars(text);
+            using (var ff = new FontFamily(Face)) using (var all = new GraphicsPath(FillMode.Winding))
+            {
+                var at = Steps(g, ff, chars); float px = Math.Min(38, 134 / Math.Max(.1f, at[chars.Length])), left = (S - at[chars.Length] * px) / 2;
+                for (int i = 0; i < chars.Length; i++)
+                    using (var p = new GraphicsPath(FillMode.Winding))
+                    {
+                        Add(p, ff, chars[i], left + at[i] * px, px);
+                        using (var m = new Matrix()) { m.Translate(0, 115 + .36f * px); p.Transform(m); }
+                        if (Turn(p, turn)) all.AddPath(p, false);
+                    }
+                using (var b = new SolidBrush(Color.White)) g.FillPath(b, all);
+            }
+        }
+
         // Clock and voltage stand on one vertical line below the left edge of the "P": digits end there, units begin there.
         // Every digit gets the same room, so nothing moves when a reading changes.
         const float PLeft = -20.5f, Edge = 113 + PLeft;
-        static void Column(Graphics g, string text, string unit, float baseline, float px, float unitPx, Color c, Color c2)
+        static void Column(Graphics g, string text, string unit, float baseline, float px, float unitPx, Color c, Color c2, Func<float, double> turn, Digit[] roll)
         {
             using (var ff = new FontFamily(Face)) using (var all = new GraphicsPath(FillMode.Winding))
             {
@@ -141,23 +222,53 @@ namespace GpuProfileSwitch
                 float fit = Math.Min(1, (Edge - 5) / (4 * cell + (text.IndexOf(',') + text.IndexOf('.') > -2 ? px * .3f : 0)));    // room for four digits, always the same size
                 px *= fit; cell *= fit;
                 float x = Edge - 2;
-                for (int i = text.Length - 1; i >= 0; i--)
+                if (roll != null) Rolling(g, ff, roll, x, cell, baseline, px, c, c2);
+                else for (int i = text.Length - 1; i >= 0; i--)
                     using (var p = new GraphicsPath(FillMode.Winding))
                     {
                         Add(p, ff, text[i].ToString(), 0, px);
                         var b = p.GetBounds(); float w = text[i] == ',' || text[i] == '.' ? b.Width + .07f * px : cell;
                         using (var m = new Matrix()) { m.Translate(x - w + (w - b.Width) / 2 - b.X, baseline); p.Transform(m); }
-                        all.AddPath(p, false); x -= w;
+                        if (Turn(p, turn)) all.AddPath(p, false);
+                        x -= w;
                     }
-                if (unit != "")
+                var parts = unit == "" ? new string[0] : turn == null ? new[] { unit } : Chars(unit); var at = Steps(g, ff, parts); float shift = float.NaN;
+                for (int i = 0; i < parts.Length; i++)
                     using (var p = new GraphicsPath(FillMode.Winding))
                     {
-                        Add(p, ff, unit, 0, unitPx);
-                        using (var m = new Matrix()) { m.Translate(Edge + 3 - p.GetBounds().X, baseline); p.Transform(m); }
-                        all.AddPath(p, false);
+                        Add(p, ff, parts[i], at[i] * unitPx, unitPx);
+                        if (i == 0) shift = Edge + 3 - p.GetBounds().X;
+                        using (var m = new Matrix()) { m.Translate(shift, baseline); p.Transform(m); }
+                        if (Turn(p, turn)) all.AddPath(p, false);
                     }
-                using (var br = new LinearGradientBrush(new RectangleF(20, 80, 110, 64), c, c2, LinearGradientMode.Horizontal) { WrapMode = WrapMode.TileFlipX }) g.FillPath(br, all);
+                if (all.PointCount == 0) return;
+                using (var br = Shade(c, c2, 255)) g.FillPath(br, all);
             }
+        }
+        static LinearGradientBrush Shade(Color c, Color c2, int alpha) { return new LinearGradientBrush(new RectangleF(20, 80, 110, 64), Color.FromArgb(alpha, c), Color.FromArgb(alpha, c2), LinearGradientMode.Horizontal) { WrapMode = WrapMode.TileFlipX }; }
+
+        // The digits of Column on their way: each one moves up or down in a window as high as its line and fades towards the edges.
+        static void Rolling(Graphics g, FontFamily ff, Digit[] roll, float x, float cell, float baseline, float px, Color c, Color c2)
+        {
+            var old = g.Save(); g.SetClip(new RectangleF(0, baseline - .78f * px, S, .86f * px), CombineMode.Intersect);
+            for (int i = roll.Length - 1; i >= 0; i--)
+            {
+                float w = cell;
+                for (int n = 0; n < 2; n++)
+                {
+                    char ch = n == 0 ? roll[i].Upper : roll[i].Lower; double off = n - roll[i].Part;
+                    if (ch == ' ' || Math.Abs(off) >= .98) continue;
+                    using (var p = new GraphicsPath(FillMode.Winding))
+                    {
+                        Add(p, ff, ch.ToString(), 0, px);
+                        var b = p.GetBounds(); if (ch == ',' || ch == '.') w = b.Width + .07f * px;
+                        using (var m = new Matrix()) { m.Translate(x - w + (w - b.Width) / 2 - b.X, baseline + (float)off * .86f * px); p.Transform(m); }
+                        using (var br = Shade(c, c2, (int)(255 * (1 - off * off)))) g.FillPath(br, p);
+                    }
+                }
+                x -= w;
+            }
+            g.Restore(old);
         }
 
         // Black over the part that is not visible, with a soft edge.
@@ -221,14 +332,9 @@ namespace GpuProfileSwitch
                 }
                 else
                 {
-                    var v = t.V; Color cc = v.Clock == null ? Grey : Purple;
-                    if (v.Large) Column(g, v.Clock ?? "–", v.Clock == null ? "" : v.Unit, 131, 44, 20, cc, cc);
-                    else
-                    {
-                        Column(g, v.Clock ?? "–", v.Clock == null ? "" : v.Unit, 113, 27, 16, cc, cc);
-                        Column(g, v.Volt ?? "–", v.Volt == null ? "" : "V", 137, 27, 16, v.Volt == null ? Grey : Yellow, v.Volt == null ? Grey : Orange);
-                    }
-                    Wipe(g, t.From, t.To);
+                    if (t.Flip < 1) { Readings(g, t.Old, x => IntroView.Width(t.Flip, x / S, false)); Readings(g, t.V, x => IntroView.Width(t.Flip, x / S, true)); }
+                    else { if (t.Shift != null) Shifted(g, t.Shift); else Readings(g, t.V, null, t.RollClock, t.RollVolt); Wipe(g, t.From, t.To); }
+                    if (t.Alpha < 1) using (var veil = new SolidBrush(Color.FromArgb((int)(255 * (1 - t.Alpha)), 0, 0, 0))) g.FillRectangle(veil, 0, 90, S, S - 90);
                 }
             }
             return bmp;

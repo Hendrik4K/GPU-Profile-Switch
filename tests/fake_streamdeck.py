@@ -56,7 +56,9 @@ class Deck:
         d = json.dumps({'event': ev, 'action': ACTION, 'context': 'C1', 'device': 'D', 'payload': payload}).encode()
         self.c.sendall(b'\x81' + (bytes([len(d)]) if len(d) < 126 else b'\x7e' + struct.pack('>H', len(d))) + d)
 
-    def pics(self, since): return [m for m in self.msgs if m[0] >= since and m[1]['event'] == 'setImage']
+    def pics(self, since):
+        if self.p.poll() not in (None, 0): sys.exit('the plugin has crashed')
+        return [m for m in self.msgs if m[0] >= since and m[1]['event'] == 'setImage']
 
     def save(self, name, i=-1):
         p = self.pics(0)
@@ -125,8 +127,8 @@ h = Host(name + 'c'); d = Deck(name + 'c'); d.send('willAppear', settings={'seco
 t = time.time(); d.send('keyDown'); time.sleep(4)
 check([n for _, n in h.asked] == [4] and 1.95 < h.asked[0][0] - t < 2.4, 'one press: exactly one request, P%s after %.2f s' % (h.asked[0][1], h.asked[0][0] - t)); d.save('7-host-done')
 h.asked.clear(); d.send('keyDown'); time.sleep(.3); d.send('keyDown'); time.sleep(.3); d.send('keyDown'); time.sleep(4.5); check([n for _, n in h.asked] == [3], 'three quick presses from P4: only P3')
-h.asked.clear(); t = time.time(); d.send('keyDown'); time.sleep(.8); d.send('keyDown'); t2 = time.time(); time.sleep(.47); a = len(d.pics(0)); time.sleep(.28); b = len(d.pics(0)); time.sleep(2.9)   # the arrow has arrived, the ring still waits
-check(a == b and [n for _, n in h.asked] == [1] and 1.95 < h.asked[0][0] - t2 < 2.4, 'pressed again after 0.8 s: ring stands still, one request %.2f s after the last press' % (h.asked[0][0] - t2)); h.write(active=3); time.sleep(1)
+h.asked.clear(); t = time.time(); d.send('keyDown'); time.sleep(.8); d.send('keyDown'); t2 = time.time(); time.sleep(.47); a = len(d.pics(0)); time.sleep(.28); b = len(d.pics(0)); time.sleep(2.9)   # the arrow has arrived, the ring turns round
+check(b > a and [n for _, n in h.asked] == [1] and 1.95 < h.asked[0][0] - t2 < 2.4, 'pressed again after 0.8 s: ring moves, one request %.2f s after the last press' % (h.asked[0][0] - t2)); h.write(active=3); time.sleep(1)
 h.asked.clear(); [(d.send('keyDown'), time.sleep(.5)) for _ in range(4)]; time.sleep(4); check(h.asked == [] and h.s['active'] == 3, 'once around: no request')
 d.send('keyDown'); time.sleep(1.8); d.send('keyDown'); time.sleep(4); check([n for _, n in h.asked] == [1], 'press just before full: only the new pick, P1'); d.save('8-boost')
 h.asked.clear(); d.send('keyDown'); time.sleep(1); h.write(active=4); time.sleep(4); check(h.asked == [], 'changed from outside while the ring fills: no request')
@@ -139,5 +141,37 @@ h.apply = True; h.write(active=3); time.sleep(.5); d.send('keyDown'); time.sleep
 for sec in (4, 3):   # what the slider in the settings sends; 3 is the standard without a setting
     h.write(active=3); time.sleep(1); d.send('didReceiveSettings', settings={'seconds': sec} if sec != 3 else {}); time.sleep(.5); h.asked.clear(); t = time.time(); d.send('keyDown'); time.sleep(sec + 1.5)
     check(len(h.asked) == 1 and sec - .05 < h.asked[0][0] - t < sec + .4, 'ring time %d s: one request after %.2f s' % (sec, h.asked[0][0] - t if h.asked else -1))
+h.write(active=3, mhz=210.0); d.send('didReceiveSettings', settings={'values': 'max'}); time.sleep(1.5); a = d.pics(0)[-1][1]['payload']['image']; d.save('16-maximum'); t = time.time()
+for x in (225.0, 1500.0, 210.0): h.write(mhz=x); time.sleep(.6)
+check(len(d.pics(t)) == 0, 'saved maximum: a new reading changes nothing')
+t = time.time(); h.write(active=0, mhz=1700.0); time.sleep(1); d.save('17-no-profile'); n = len(d.pics(t)); h.write(mhz=1715.0); time.sleep(.6); check(n > 0 and len(d.pics(t)) == n + 1, 'saved maximum, but no matching profile: live readings')
+h.write(active=3, mhz=210.0); time.sleep(1); check(d.pics(0)[-1][1]['payload']['image'] == a, 'profile found again: the same maximum'); d.send('didReceiveSettings', settings={'values': 'live'}); time.sleep(1); check(d.pics(0)[-1][1]['payload']['image'] != a, 'back to live readings')
+names = {'seconds': 1, 'name4': 'Quiet', 'name3': 'A name that is far too long'}
+h.write(active=3, mhz=210.0); d.send('didReceiveSettings', settings=names); time.sleep(1); h.asked.clear(); d.send('keyDown'); time.sleep(1.2)
+while h.s['active'] != 4 and time.time() - t < 30: time.sleep(.01)
+t = time.time(); time.sleep(1.6); n = len(d.pics(t)); d.save('18-name'); t2 = time.time(); time.sleep(.5); still = len(d.pics(t2)) == 0; time.sleep(2.2); d.save('19-values-again'); check(5 <= n <= 14 and still and len(d.pics(t2)) >= 5, 'name: turns in, stands still, turns back (%d + %d pictures)' % (n, len(d.pics(t2))))
+time.sleep(.6); t = time.time(); time.sleep(3); check(len(d.pics(t)) == 0, 'then at rest again')
+d.send('keyDown'); time.sleep(.2); d.send('keyDown'); time.sleep(.2); d.send('keyDown'); time.sleep(2.9); d.save('20-long-name'); check(d.p.poll() is None, 'long name with spaces'); h.asked.clear(); d.send('keyDown'); time.sleep(.6); d.save('21-pressed-during-name'); time.sleep(2); check(len(h.asked) == 1, 'pressed while the name is shown: a normal selection')
+time.sleep(3)
+h.write(active=3); time.sleep(1); d.send('didReceiveSettings', settings={'seconds': 1, 'name4': 'Quiet', 'order': 'values', 'valuePreview': False}); time.sleep(.5); d.send('keyDown'); t = time.time()
+while h.s['active'] != 4 and time.time() - t < 10: time.sleep(.01)
+time.sleep(.9); d.save('22-no-value-preview'); t = time.time(); time.sleep(5); check(len(d.pics(t)) == 0, 'value preview off: the values at once and nothing else')
+h.write(active=3); time.sleep(1); opt = {'seconds': 1, 'name4': 'Quiet', 'name1': 'Boost', 'choose': 'name'}; image = lambda: d.pics(0)[-1][1]['payload']['image']
+d.send('didReceiveSettings', settings=dict(opt, choose='nonsense')); time.sleep(.5); d.send('keyDown'); time.sleep(.7); d.save('25-choosing-clock'); a = image(); time.sleep(5)
+h.write(active=3); time.sleep(1); d.send('didReceiveSettings', settings=opt); time.sleep(.5); h.asked.clear(); d.send('keyDown'); time.sleep(.7); d.save('26-choosing-name'); check(image() != a, 'while choosing: name instead of clock, only with the right setting')
+t = time.time()
+while h.s['active'] != 4 and time.time() - t < 10: time.sleep(.01)
+t = time.time(); time.sleep(1.4); d.save('27-clock-alone'); time.sleep(2.1); d.save('27-voltage-alone'); time.sleep(2); d.save('27-both'); n = len(d.pics(t)); a = image(); t = time.time(); time.sleep(2); check(15 <= n <= 32 and len(d.pics(t)) == 0, 'loaded: clock, voltage, both, then at rest (%d pictures)' % n)
+h.write(active=3); time.sleep(1); d.send('didReceiveSettings', settings=dict(opt, volt=False)); time.sleep(.5); d.save('27-no-voltage-at-rest'); d.send('keyDown'); t = time.time()
+while h.s['active'] != 4 and time.time() - t < 10: time.sleep(.01)
+time.sleep(1.3); d.save('27-only-clock'); t = time.time(); time.sleep(4); check(len(d.pics(t)) == 0 and image() != a, 'voltage off: the clock turns in and stays')
+h.write(active=3); time.sleep(1); d.send('didReceiveSettings', settings=opt); time.sleep(.5); h.asked.clear(); d.send('keyDown'); t = time.time()
+while h.s['active'] != 4 and time.time() - t < 10: time.sleep(.01)
+time.sleep(1.2); d.send('keyDown'); time.sleep(.15); d.save('28-pressed-in-between'); time.sleep(.2); d.send('keyDown'); time.sleep(.5); d.save('29-no-name'); time.sleep(6); check([n for _, n in h.asked] == [4, 2], 'pressed on: P2 has no name and shows its clock, one request')
+time.sleep(1); t = time.time(); time.sleep(3); check(len(d.pics(t)) == 0, 'and at rest')
+h.write(active=3); time.sleep(1); d.send('didReceiveSettings', settings={'seconds': 2, 'slower': 100}); time.sleep(.5); h.asked.clear(); d.send('keyDown'); time.sleep(1.2); d.send('keyDown'); t0 = time.time(); time.sleep(.4); d.save('30-no-return'); time.sleep(3); check(len(h.asked) == 1 and abs(h.asked[0][0] - t0 - 2) < .25, 'no return: one switch, 2 s after the last press')
+h.write(active=3); time.sleep(5); h.asked.clear()
+for i in range(4): d.send('keyDown'); time.sleep(.6 if i == 0 else .15)
+time.sleep(4); check(h.asked == [], 'no return, back at the active profile: nothing switched'); t = time.time(); time.sleep(3); check(len(d.pics(t)) == 0, 'and at rest')
 t = time.time(); h.close(); time.sleep(4); print('         host closed: %d picture(s) in 4 s' % len(d.pics(t))); d.save('11-host-gone'); check(d.close() == 0, 'ends together with the Stream Deck')
 print('All good.' if not bad else '%d FAILED' % bad); sys.exit(bad)

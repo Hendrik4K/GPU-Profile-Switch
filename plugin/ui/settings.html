@@ -10,7 +10,7 @@ input[type=checkbox]{appearance:none;flex:none;width:34px;height:18px;border-rad
 input[type=checkbox]::after{content:"";position:absolute;left:2px;top:2px;width:14px;height:14px;border-radius:7px;background:#fff;transition:left .15s}
 input[type=checkbox]:checked{background:#9a5cf0}input[type=checkbox]:checked::after{left:18px}
 .r>label.t{width:auto;flex:1;text-align:left;color:#d8d8d8;cursor:pointer}
-output{width:34px;text-align:right}
+output{width:76px;flex:none;text-align:right;white-space:nowrap}
 button{background:none;border:1px solid #969696;border-radius:3px;color:#d8d8d8;font:inherit;padding:4px 12px;cursor:pointer}
 button:hover{background:#3d3d3d}
 button:focus-visible,select:focus-visible,input:focus-visible{outline:1px solid #6fb7ff}
@@ -19,21 +19,27 @@ p{margin:6px 0 8px 106px;color:#a8a8a8;line-height:1.45}
 [hidden]{display:none}
 </style></head><body>
 <div class="r"><label for="seconds" data-t="time"></label><input id="seconds" type="range" min="1" max="10" step="1" value="3"><output id="out">3 s</output></div>
+<div class="r"><label for="slower" data-t="slower"></label><input id="slower" type="range" min="0" max="100" step="5" value="25"><output id="slowerout">25 %</output></div>
 <div class="r"><label for="boost" data-t="boost"></label><select id="boost"><option value="auto" data-t="auto"></option><option value="0" data-t="none"></option><option value="1">P1</option><option value="2">P2</option><option value="3">P3</option><option value="4">P4</option><option value="5">P5</option></select></div>
-<div class="r"><label for="voltPreview" data-t="preview"></label><input id="voltPreview" type="checkbox" role="switch"><label for="voltPreview" class="t" data-t="voltPreview"></label></div>
-<p data-t="previewnote"></p>
-<div class="r"><label for="percent" data-t="clock"></label><input id="percent" type="checkbox" role="switch"><label for="percent" class="t" data-t="percent"></label></div>
+<div class="r"><label for="values" data-t="active"></label><select id="values"><option value="live" data-t="live"></option><option value="max" data-t="max"></option></select></div>
+<p data-t="valuesnote"></p>
+<div id="names"></div>
+<p id="namesnote" data-t="namesnote" hidden></p>
+<div class="r"><label for="choose" data-t="choose"></label><select id="choose"><option value="clock" data-t="byClock"></option><option value="both" data-t="byBoth"></option><option value="name" data-t="byName"></option></select></div>
+<div class="r" id="previewrow" hidden><label for="valuePreview" data-t="after"></label><input id="valuePreview" type="checkbox" role="switch"><label for="valuePreview" class="t" data-t="valuePreview"></label></div>
+<p id="previewnote" hidden></p>
+<div class="r"><label data-t="display"></label><input id="volt" type="checkbox" role="switch"><label for="volt" class="t" data-t="showVolt"></label><input id="percent" type="checkbox" role="switch"><label for="percent" class="t" data-t="percent"></label></div>
 <div class="r" id="basis" hidden><label for="original" data-t="original"></label><input id="original" type="number" min="100" max="9999" step="1" inputmode="numeric"></div>
 <p id="note" hidden></p>
 <div class="r"><label data-t="switching"></label><span id="state">…</span></div>
 <p id="why"></p>
-<p id="volt"></p>
+<p id="novolt"></p>
 <div class="b"><button id="setup" data-t="setup" hidden></button><button id="remove" data-t="remove" hidden></button></div>
 <script>
 const T = {
   en: {
-    time: "Ring time", boost: "Boost profile", auto: "Automatic / none", none: "None", preview: "Preview", voltPreview: "Show voltage in preview too", previewnote: "While you choose, the key shows the highest clock of the selected profile. Otherwise the voltage appears once the profile is applied.",
-    clock: "Clock", percent: "Show clock in percent", original: "Original MHz",
+    time: "Ring time", slower: "Slower return", noreturn: "no return", boost: "Boost profile", auto: "Automatic / none", none: "None", name: n => "Name of P" + n, namesnote: "Optional, up to 12 characters.", choose: "While choosing", byClock: "Clock", byBoth: "Clock and voltage", byName: "Name", after: "Once loaded", valuePreview: "Value preview", introName: "First the clock, then the voltage, then both together.", introClock: "The clock turns in and stays.", introValues: "The name for a moment, then the values.", active: "Active profile", live: "Live readings", max: "Saved maximum", valuesnote: "Clock and voltage of the profile on the card: what the card is doing right now, or the highest clock saved in the profile with its voltage.", display: "Display", showVolt: "Voltage",
+    percent: "Clock in percent", original: "Original MHz",
     note: "Percent of the original clock of your card. This is only the clock, not the speed in games. Without a number, the key shows MHz.",
     switching: "Switching", setup: "Set up once", remove: "Remove", ready: "Ready", todo: "Not set up yet",
     noab: "MSI Afterburner not found", off: "MSI Afterburner is not running", host: "Handled by another program on this PC",
@@ -44,8 +50,8 @@ const T = {
     e8: "Not confirmed, nothing changed.", e: "That did not work."
   },
   de: {
-    time: "Kreis füllt sich", boost: "Boost-Profil", auto: "Automatisch / keins", none: "Keins", preview: "Vorschau", voltPreview: "Volt in Vorschau mit anzeigen", previewnote: "Beim Auswählen zeigt die Taste den Maximaltakt des gewählten Profils. Die Spannung kommt sonst erst, wenn das Profil geladen ist.",
-    clock: "Takt", percent: "Takt in Prozent anzeigen", original: "Originaltakt in MHz",
+    time: "Kreis füllt sich", slower: "Rücklauf langsamer", noreturn: "kein Rücklauf", boost: "Boost-Profil", auto: "Automatisch / keins", none: "Keins", name: n => "Name für P" + n, namesnote: "Freiwillig, bis zu 12 Zeichen.", choose: "Beim Durchtippen", byClock: "Takt", byBoth: "Takt und Volt", byName: "Name", after: "Nach dem Laden", valuePreview: "Wertevorschau", introName: "Erst der Takt, dann die Volt, dann beides zusammen.", introClock: "Der Takt dreht sich herein und bleibt.", introValues: "Einmal kurz der Name, dann die Werte.", active: "Aktives Profil", live: "Live-Werte", max: "Maximalwerte", valuesnote: "Takt und Spannung des geladenen Profils: was die Karte gerade macht oder der gespeicherte Maximaltakt mit seiner Spannung.", display: "Anzeige", showVolt: "Volt",
+    percent: "Takt in Prozent", original: "Originaltakt in MHz",
     note: "Prozent vom Originaltakt deiner Karte. Das ist nur der Takt, nicht die Leistung in Spielen. Ohne Zahl zeigt die Taste MHz.",
     switching: "Umschalten", setup: "Einmal einrichten", remove: "Entfernen", ready: "Bereit", todo: "Noch nicht eingerichtet",
     noab: "MSI Afterburner nicht gefunden", off: "MSI Afterburner läuft nicht", host: "Übernimmt ein anderes Programm auf diesem PC",
@@ -60,19 +66,35 @@ let ws, uuid, action, L = T.en;
 const $ = i => document.getElementById(i);
 function send(o) { ws.send(JSON.stringify(o)); }
 function save() {
-  const s = { seconds: +$("seconds").value, boost: $("boost").value, voltPreview: $("voltPreview").checked, percent: $("percent").checked, original: $("original").value };
+  const s = { seconds: +$("seconds").value, slower: +$("slower").value, boost: $("boost").value, values: $("values").value, choose: $("choose").value, valuePreview: $("valuePreview").checked, volt: $("volt").checked, percent: $("percent").checked, original: $("original").value };
+  for (let i = 1; i < 6; i++) s["name" + i] = $("name" + i).value.trim();
   fold();
-  $("out").textContent = s.seconds + " s";
+  $("out").textContent = s.seconds + " s"; percent();
   send({ event: "setSettings", context: uuid, payload: s });
 }
-function fold() { $("basis").hidden = $("note").hidden = !$("percent").checked; $("note").textContent = L.note; }
+function percent() { const v = $("slower").value; $("slowerout").textContent = v === "100" ? L.noreturn : v + " %"; }
+function fold() {
+  const named = [1, 2, 3, 4, 5].some(i => $("name" + i).value.trim() !== "");      // without a name there is nothing to choose
+  const by = $("choose").value, volt = $("volt").checked;
+  $("choose").options[1].disabled = !volt; $("choose").options[2].disabled = !named;
+  $("previewrow").hidden = !named; $("previewnote").hidden = !named || !$("valuePreview").checked;
+  $("previewnote").textContent = by !== "name" ? L.introValues : volt ? L.introName : L.introClock;
+  $("basis").hidden = $("note").hidden = !$("percent").checked; $("note").textContent = L.note;
+}
+// One field per saved profile; a name that is already there stays visible.
+function names(slots) {
+  let any = false;
+  for (let i = 1; i < 6; i++) { const on = slots.includes(i) || $("name" + i).value !== ""; $("name" + i).parentNode.hidden = !on; any = any || on; }
+  $("namesnote").hidden = !any;
+}
 function show(p) {
+  names(p.slots || []);
   const r = (p.result || "").split(":")[1];
   $("state").textContent = p.host ? L.host : !p.installed ? L.noab : !p.running ? L.off : p.ready ? L.ready : L.todo;
   $("setup").hidden = p.ready || p.host || !p.installed;
   $("remove").hidden = !p.ready;
   $("why").textContent = r && r !== "0" ? (L["e" + r] || L.e) : p.host ? "" : p.installed && !p.ready ? L.why : p.running ? (p.profiles ? L.count(p.profiles) : L.empty) : "";
-  $("volt").textContent = p.running && !p.host && !p.voltage ? L.novolt : "";
+  $("novolt").textContent = p.running && !p.host && !p.voltage ? L.novolt : "";
 }
 function connectElgatoStreamDeckSocket(port, id, reg, info, act) {
   uuid = id;
@@ -80,12 +102,18 @@ function connectElgatoStreamDeckSocket(port, id, reg, info, act) {
   action = a.action;
   L = T[i.application && i.application.language] || T.en;
   document.querySelectorAll("[data-t]").forEach(e => e.textContent = L[e.dataset.t]);
-  $("seconds").value = s.seconds || 3; $("out").textContent = $("seconds").value + " s";
-  $("boost").value = s.boost || "auto"; $("voltPreview").checked = s.voltPreview === true; $("percent").checked = s.percent === true; $("original").value = s.original || ""; fold();
+  for (let i = 1; i < 6; i++) {
+    const r = document.createElement("div"), l = document.createElement("label"), f = document.createElement("input");
+    r.className = "r"; l.htmlFor = f.id = "name" + i; l.textContent = L.name(i); f.type = "text"; f.maxLength = 12; f.value = s["name" + i] || ""; f.addEventListener("input", save);
+    r.append(l, f); $("names").append(r);
+  }
+  names([]);
+  $("seconds").value = s.seconds || 3; $("out").textContent = $("seconds").value + " s"; const w = parseFloat(s.slower); $("slower").value = w >= 0 && w <= 100 ? w : 25; percent();
+  $("boost").value = s.boost || "auto"; $("values").value = s.values === "max" ? "max" : "live"; $("choose").value = s.choose === "name" || s.choose === "both" ? s.choose : s.voltPreview === true ? "both" : "clock"; $("valuePreview").checked = s.valuePreview !== false; $("volt").checked = s.volt !== false; $("percent").checked = s.percent === true; $("original").value = s.original || ""; fold();
   ws = new WebSocket("ws://127.0.0.1:" + port);
   ws.onopen = () => send({ event: reg, uuid });
   ws.onmessage = m => { const d = JSON.parse(m.data); if (d.event === "sendToPropertyInspector") show(d.payload); };
-  ["seconds", "boost", "voltPreview", "percent", "original"].forEach(k => $(k).addEventListener("input", save));
+  ["seconds", "slower", "boost", "values", "choose", "valuePreview", "volt", "percent", "original"].forEach(k => $(k).addEventListener("input", save));
   ["setup", "remove"].forEach(k => $(k).addEventListener("click", () => send({ event: "sendToPlugin", action, context: uuid, payload: { do: k } })));
 }
 </script></body></html>

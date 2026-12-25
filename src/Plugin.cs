@@ -19,7 +19,13 @@ namespace GpuProfileSwitch
         public string BoostSetting = "auto", Shown;
         public bool Percent; public double Original;       // clock in percent of this clock (MHz)
         public bool VoltPreview;                            // the voltage already while the profile is only selected
+        public bool MaxValues;                              // the saved maximum also for the active profile, instead of the readings
         public readonly ValueView View = new ValueView();
+        public readonly IntroView Intro = new IntroView();
+        public bool ValuePreview = true;                    // after a switch: once what was not to be seen while choosing
+        public bool Volt = true;                            // off = only the clock, everywhere
+        public bool ByName;                                 // while choosing: the name instead of the clock, if there is one
+        public readonly string[] Names = new string[6]; public int Applied, NameSlot; public bool Named;    // names from the settings, 1 … 5
         public readonly MarkView Mark = new MarkView();
         public int Arrow;                                   // the selected profile against the one shown before the press
         public int MaxSlot = -1; public double MaxAt; public CardState Max;
@@ -30,7 +36,7 @@ namespace GpuProfileSwitch
     static class Plugin
     {
         const string ActionId = "de.hendrik4k.gpuprofile.switch";
-        const int FrameMs = 100;
+        const int FrameMs = 100, MaxName = 12;
         static ClientWebSocket ws;
         static readonly object sendLock = new object(), gate = new object();
         static readonly Dictionary<string, Key> keys = new Dictionary<string, Key>();
@@ -117,7 +123,7 @@ namespace GpuProfileSwitch
         {
             var c = Afterburner.ReadCard(); var s = new CardState(); if (c != null) Afterburner.ReadSensors(s);
             Send(Obj("event", "sendToPropertyInspector", "action", ActionId, "context", ctx, "payload",
-                     Obj("ready", Switcher.Ready(), "installed", Afterburner.Folder() != null, "running", c != null, "profiles", c == null ? 0 : Afterburner.Profiles(c.GpuId).Count, "voltage", s.VoltText(false) != null, "host", HostReader.Present(host), "result", result)));
+                     Obj("ready", Switcher.Ready(), "installed", Afterburner.Folder() != null, "running", c != null, "profiles", c == null ? 0 : Afterburner.Profiles(c.GpuId).Count, "slots", c == null ? new List<int>() : Afterburner.Profiles(c.GpuId).ConvertAll(p => p.Slot), "voltage", s.VoltText(false) != null, "host", HostReader.Present(host), "result", result)));
         }
 
         static void Settings(string ctx, Dictionary<string, object> pay)
@@ -129,9 +135,16 @@ namespace GpuProfileSwitch
                 Key k; if (!keys.TryGetValue(ctx, out k)) return;
                 double sec; string t = s.TryGetValue("seconds", out o) ? Convert.ToString(o, CultureInfo.InvariantCulture) : "";
                 k.Sel.FillSec = double.TryParse(t, NumberStyles.Float, CultureInfo.InvariantCulture, out sec) ? Math.Max(1, Math.Min(10, sec)) : 3;
+                k.Sel.Slower = Selection.SlowerFrom(s.TryGetValue("slower", out o) ? Convert.ToString(o, CultureInfo.InvariantCulture) : "");
                 k.BoostSetting = s.TryGetValue("boost", out o) ? Convert.ToString(o, CultureInfo.InvariantCulture) : "auto";
                 k.Percent = s.TryGetValue("percent", out o) && o is bool && (bool)o;
-                k.VoltPreview = s.TryGetValue("voltPreview", out o) && o is bool && (bool)o;
+                string choose = s.TryGetValue("choose", out o) ? o as string : null;
+                k.ByName = choose == "name";
+                k.VoltPreview = choose == "both" || !k.ByName && s.TryGetValue("voltPreview", out o) && o is bool && (bool)o;       // voltPreview: from versions before 26.12.25.16
+                k.ValuePreview = !(s.TryGetValue("valuePreview", out o) && o is bool && !(bool)o);
+                k.Volt = !(s.TryGetValue("volt", out o) && o is bool && !(bool)o);
+                k.MaxValues = s.TryGetValue("values", out o) && o as string == "max";
+                for (int i = 1; i <= 5; i++) { t = s.TryGetValue("name" + i, out o) ? (o as string ?? "").Trim() : ""; k.Names[i] = t.Length > MaxName ? t.Substring(0, MaxName).Trim() : t; }
                 k.Original = s.TryGetValue("original", out o) && double.TryParse(Convert.ToString(o, CultureInfo.InvariantCulture), NumberStyles.Float, CultureInfo.InvariantCulture, out sec) ? sec : 0;
             }
         }
@@ -190,23 +203,33 @@ namespace GpuProfileSwitch
                     int boost; if (k.BoostSetting == "auto") boost = state.Boost; else int.TryParse(k.BoostSetting, out boost);
                     int card = Math.Max(0, state.Active), slot = s.Pick != 0 ? s.Pick : card;
                     var values = state;     // measured, or the saved maximum of the shown profile
-                    if (s.Preview)
+                    if (s.Preview || k.MaxValues && slot > 0)      // settings that match no profile have no saved maximum
                     {
                         if (k.MaxSlot != slot || t - k.MaxAt >= 1) { k.Max = Afterburner.Highest(slot); k.MaxSlot = slot; k.MaxAt = t; }
                         values = k.Max;
                     }
                     string percent = k.Percent ? values.PercentText(k.Original) : null;
                     var mode = s.HintText != "" ? TileMode.Hint : state.Active < 0 && state.MHzText == null ? TileMode.Off : TileMode.Normal;
-                    k.View.Set(t, new Values { Clock = percent ?? values.MHzText, Unit = percent != null ? "%" : "MHz", Volt = values.VoltText(de), Large = s.Preview && !k.VoltPreview }, s.Preview, mode != TileMode.Normal);
+                    if (s.Applied != k.Applied) { k.Applied = s.Applied; if (k.ValuePreview) k.Intro.Start(t, k.Names[slot], k.View.Shown(t), k.Volt && values.VoltText(de) != null); k.NameSlot = slot; }
+                    string name = s.Preview && k.ByName && slot > 0 && !string.IsNullOrEmpty(k.Names[slot]) ? k.Names[slot] : null;
+                    if (s.Preview && mode == TileMode.Normal && k.Intro.Active(t)) { k.View.Put(k.Intro.Standing(t, k.View.Shown(t))); k.Named = false; }     // pressed in between: goes on from what stands there
+                    if (s.Preview || slot != k.NameSlot || mode != TileMode.Normal) k.Intro.Cancel();       // pressed again, changed elsewhere, message
                     bool red = boost != 0 && slot == boost;
                     k.Mark.Set(t, s.Pick != 0 ? k.Arrow : 0, slot, red, mode == TileMode.Off);
+                    k.View.Set(t, name != null ? new Values { Title = name } : new Values { Clock = percent ?? values.MHzText, Unit = percent != null ? "%" : "MHz", Volt = values.VoltText(de), Large = !k.Volt || s.Preview && !k.VoltPreview }, s.Preview, mode != TileMode.Normal || k.Named, k.Mark.Direction);
+                    k.Named = k.Intro.Active(t);
                     var d = new TileData { Mode = mode, Pick = slot, Active = card,
                                            Boost = red, Arrow = k.Mark.Arrow, OldArrow = k.Mark.OldArrow, OldBoost = k.Mark.OldBoost, Slide = k.Mark.Slide(t), Direction = k.Mark.Direction,
-                                           RingBoost = boost != 0 && card == boost, Progress = s.Ring(t), LoadAlpha = s.LoadAlpha(t), RestAlpha = s.RestAlpha(t), V = k.View.Shown(t), From = k.View.From(t), To = k.View.To(t),
+                                           RingBoost = boost != 0 && card == boost, Progress = s.Ring(t), LoadAlpha = s.LoadAlpha(t), RestAlpha = s.RestAlpha(t), V = k.Intro.Shown(t, k.View.Shown(t)), Old = k.Intro.Before(t, k.View.Shown(t)), Flip = k.Intro.Flip(t), Alpha = k.Intro.Alpha(t), From = k.View.From(t), To = k.View.To(t), RollClock = k.View.Clock(t), RollVolt = k.View.Volt(t), Shift = k.View.Shifting(t),
                                            Hint = s.HintText };
                     string sig = d.Signature;
-                    if (sig != k.Shown) { k.Shown = sig; Send(Obj("event", "setImage", "context", kv.Key, "payload", Obj("image", "data:image/png;base64," + Tile.Base64(d), "target", 0))); }
-                    moving |= s.Moving(t) || k.View.Moving(t) || k.Mark.Moving(t); hint = Math.Min(hint, s.HintLeft(t));
+                    if (sig != k.Shown)
+                    {
+                        string png = null; try { png = Tile.Base64(d); } catch (Exception) { }     // one picture that cannot be drawn must not end the plugin; the next round tries again
+                        k.Shown = png == null ? null : sig;
+                        if (png != null) Send(Obj("event", "setImage", "context", kv.Key, "payload", Obj("image", "data:image/png;base64," + png, "target", 0)));
+                    }
+                    moving |= s.Moving(t) || k.View.Moving(t) || k.Intro.Active(t) || k.Mark.Moving(t); hint = Math.Min(hint, s.HintLeft(t));
                 }
                 int ms = moving ? FrameMs : locked ? 5000 : hosted ? 2000 : 1000;
                 if (hint * 1000 < ms) ms = (int)(hint * 1000) + 5;
