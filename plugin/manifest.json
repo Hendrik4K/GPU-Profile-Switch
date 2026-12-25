@@ -1,0 +1,41 @@
+{
+  "$schema": "https://schemas.elgato.com/streamdeck/plugins/manifest.json",
+  "UUID": "de.hendrik4k.gpuprofile",
+  "Name": "GPU Profile Switch",
+  "Author": "Hendrik4K",
+  "Description": "Step through your saved profiles of MSI Afterburner from one key and see the active profile, clock and voltage. Independent project, not made or endorsed by MSI or Elgato.",
+  "Version": "26.12.25.7",
+  "SDKVersion": 3,
+  "CodePath": "gpu-profile-switch.exe",
+  "Icon": "images/plugin",
+  "Category": "GPU Profile Switch",
+  "CategoryIcon": "images/category",
+  "OS": [
+    {
+      "Platform": "windows",
+      "MinimumVersion": "10"
+    }
+  ],
+  "Software": {
+    "MinimumVersion": "6.9"
+  },
+  "Actions": [
+    {
+      "UUID": "de.hendrik4k.gpuprofile.switch",
+      "Name": "GPU profile",
+      "Tooltip": "Press to select the next saved profile. It is applied when the ring is full.",
+      "Icon": "images/action",
+      "Controllers": [
+        "Keypad"
+      ],
+      "PropertyInspectorPath": "ui/settings.html",
+      "SupportedInMultiActions": false,
+      "States": [
+        {
+          "Image": "images/key",
+          "ShowTitle": false
+        }
+      ]
+    }
+  ]
+}

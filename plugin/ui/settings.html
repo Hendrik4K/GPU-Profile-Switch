@@ -1,0 +1,91 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>GPU Profile Switch</title>
+<style>
+body{margin:0;padding:10px 14px;background:#2d2d2d;color:#d8d8d8;font:12px "Segoe UI",Arial,sans-serif}
+.r{display:flex;align-items:center;min-height:30px;gap:10px}
+.r>label{width:96px;flex:none;text-align:right;color:#a8a8a8}
+select,input{flex:1;min-width:0;background:#3d3d3d;color:#d8d8d8;border:0;height:26px;padding:0 6px;font:inherit}
+input[type=range]{padding:0}
+input[type=checkbox]{appearance:none;flex:none;width:34px;height:18px;border-radius:9px;background:#5a5a5a;padding:0;margin:0;position:relative;cursor:pointer;transition:background .15s}
+input[type=checkbox]::after{content:"";position:absolute;left:2px;top:2px;width:14px;height:14px;border-radius:7px;background:#fff;transition:left .15s}
+input[type=checkbox]:checked{background:#9a5cf0}input[type=checkbox]:checked::after{left:18px}
+.r>label.t{width:auto;flex:1;text-align:left;color:#d8d8d8;cursor:pointer}
+output{width:34px;text-align:right}
+button{background:none;border:1px solid #969696;border-radius:3px;color:#d8d8d8;font:inherit;padding:4px 12px;cursor:pointer}
+button:hover{background:#3d3d3d}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:1px solid #6fb7ff}
+p{margin:6px 0 8px 106px;color:#a8a8a8;line-height:1.45}
+.b{margin-left:106px;display:flex;gap:8px}
+[hidden]{display:none}
+</style></head><body>
+<div class="r"><label for="seconds" data-t="time"></label><input id="seconds" type="range" min="1" max="10" step="1" value="3"><output id="out">3 s</output></div>
+<div class="r"><label for="boost" data-t="boost"></label><select id="boost"><option value="auto" data-t="auto"></option><option value="0" data-t="none"></option><option value="1">P1</option><option value="2">P2</option><option value="3">P3</option><option value="4">P4</option><option value="5">P5</option></select></div>
+<div class="r"><label for="voltPreview" data-t="preview"></label><input id="voltPreview" type="checkbox" role="switch"><label for="voltPreview" class="t" data-t="voltPreview"></label></div>
+<p data-t="previewnote"></p>
+<div class="r"><label for="percent" data-t="clock"></label><input id="percent" type="checkbox" role="switch"><label for="percent" class="t" data-t="percent"></label></div>
+<div class="r" id="basis" hidden><label for="original" data-t="original"></label><input id="original" type="number" min="100" max="9999" step="1" inputmode="numeric"></div>
+<p id="note" hidden></p>
+<div class="r"><label data-t="switching"></label><span id="state">…</span></div>
+<p id="why"></p>
+<p id="volt"></p>
+<div class="b"><button id="setup" data-t="setup" hidden></button><button id="remove" data-t="remove" hidden></button></div>
+<script>
+const T = {
+  en: {
+    time: "Ring time", boost: "Boost profile", auto: "Automatic / none", none: "None", preview: "Preview", voltPreview: "Show voltage in preview too", previewnote: "While you choose, the key shows the highest clock of the selected profile. Otherwise the voltage appears once the profile is applied.",
+    clock: "Clock", percent: "Show clock in percent", original: "Original MHz",
+    note: "Percent of the original clock of your card. This is only the clock, not the speed in games. Without a number, the key shows MHz.",
+    switching: "Switching", setup: "Set up once", remove: "Remove", ready: "Ready", todo: "Not set up yet",
+    noab: "MSI Afterburner not found", off: "MSI Afterburner is not running", host: "Handled by another program on this PC",
+    why: "MSI Afterburner needs admin rights to change a profile. Click once and confirm the Windows question. This creates five Windows tasks that can only load profile 1 to 5. After that there are no more questions.",
+    empty: "No saved profiles found. Save at least two in MSI Afterburner.", count: n => n + " saved profiles, empty ones are skipped.",
+    novolt: "No voltage? In Afterburner, turn on Settings → General → Unlock voltage monitoring.",
+    e4: "Afterburner is not installed in Program Files. Setting it up there would not be safe.", e5: "Please confirm with your own Windows account. It needs admin rights.",
+    e8: "Not confirmed, nothing changed.", e: "That did not work."
+  },
+  de: {
+    time: "Kreis füllt sich", boost: "Boost-Profil", auto: "Automatisch / keins", none: "Keins", preview: "Vorschau", voltPreview: "Volt in Vorschau mit anzeigen", previewnote: "Beim Auswählen zeigt die Taste den Maximaltakt des gewählten Profils. Die Spannung kommt sonst erst, wenn das Profil geladen ist.",
+    clock: "Takt", percent: "Takt in Prozent anzeigen", original: "Originaltakt in MHz",
+    note: "Prozent vom Originaltakt deiner Karte. Das ist nur der Takt, nicht die Leistung in Spielen. Ohne Zahl zeigt die Taste MHz.",
+    switching: "Umschalten", setup: "Einmal einrichten", remove: "Entfernen", ready: "Bereit", todo: "Noch nicht eingerichtet",
+    noab: "MSI Afterburner nicht gefunden", off: "MSI Afterburner läuft nicht", host: "Übernimmt ein anderes Programm auf diesem PC",
+    why: "MSI Afterburner braucht Adminrechte, um ein Profil zu wechseln. Klick einmal und bestätige die Windows-Abfrage. Dabei entstehen fünf Windows-Aufgaben, die nur Profil 1 bis 5 laden können. Danach fragt nichts mehr.",
+    empty: "Keine gespeicherten Profile gefunden. Speichere mindestens zwei in MSI Afterburner.", count: n => n + " gespeicherte Profile, leere werden übersprungen.",
+    novolt: "Keine Spannung? Schalte in Afterburner unter Einstellungen → Allgemein die Spannungsüberwachung frei.",
+    e4: "Afterburner liegt nicht unter „Programme“. Dort wäre das Einrichten nicht sicher.", e5: "Bitte mit deinem eigenen Windows-Konto bestätigen. Es braucht Adminrechte.",
+    e8: "Nicht bestätigt, nichts geändert.", e: "Das hat nicht geklappt."
+  }
+};
+let ws, uuid, action, L = T.en;
+const $ = i => document.getElementById(i);
+function send(o) { ws.send(JSON.stringify(o)); }
+function save() {
+  const s = { seconds: +$("seconds").value, boost: $("boost").value, voltPreview: $("voltPreview").checked, percent: $("percent").checked, original: $("original").value };
+  fold();
+  $("out").textContent = s.seconds + " s";
+  send({ event: "setSettings", context: uuid, payload: s });
+}
+function fold() { $("basis").hidden = $("note").hidden = !$("percent").checked; $("note").textContent = L.note; }
+function show(p) {
+  const r = (p.result || "").split(":")[1];
+  $("state").textContent = p.host ? L.host : !p.installed ? L.noab : !p.running ? L.off : p.ready ? L.ready : L.todo;
+  $("setup").hidden = p.ready || p.host || !p.installed;
+  $("remove").hidden = !p.ready;
+  $("why").textContent = r && r !== "0" ? (L["e" + r] || L.e) : p.host ? "" : p.installed && !p.ready ? L.why : p.running ? (p.profiles ? L.count(p.profiles) : L.empty) : "";
+  $("volt").textContent = p.running && !p.host && !p.voltage ? L.novolt : "";
+}
+function connectElgatoStreamDeckSocket(port, id, reg, info, act) {
+  uuid = id;
+  const i = JSON.parse(info), a = JSON.parse(act), s = (a.payload && a.payload.settings) || {};
+  action = a.action;
+  L = T[i.application && i.application.language] || T.en;
+  document.querySelectorAll("[data-t]").forEach(e => e.textContent = L[e.dataset.t]);
+  $("seconds").value = s.seconds || 3; $("out").textContent = $("seconds").value + " s";
+  $("boost").value = s.boost || "auto"; $("voltPreview").checked = s.voltPreview === true; $("percent").checked = s.percent === true; $("original").value = s.original || ""; fold();
+  ws = new WebSocket("ws://127.0.0.1:" + port);
+  ws.onopen = () => send({ event: reg, uuid });
+  ws.onmessage = m => { const d = JSON.parse(m.data); if (d.event === "sendToPropertyInspector") show(d.payload); };
+  ["seconds", "boost", "voltPreview", "percent", "original"].forEach(k => $(k).addEventListener("input", save));
+  ["setup", "remove"].forEach(k => $(k).addEventListener("click", () => send({ event: "sendToPlugin", action, context: uuid, payload: { do: k } })));
+}
+</script></body></html>

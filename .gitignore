@@ -1,0 +1,6 @@
+# Build output (Bauen.ps1 creates it again)
+build/
+*.exe
+*.pdb
+*.streamDeckPlugin
+__pycache__/

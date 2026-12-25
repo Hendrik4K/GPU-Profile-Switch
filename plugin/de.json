@@ -1,0 +1,9 @@
+{
+  "Name": "GPU-Profile",
+  "Category": "GPU-Profile",
+  "Description": "Schaltet mit einer Taste durch deine gespeicherten Profile von MSI Afterburner und zeigt aktives Profil, Takt und Spannung. Eigenständiges Projekt, nicht von MSI oder Elgato.",
+  "de.hendrik4k.gpuprofile.switch": {
+    "Name": "GPU-Profil",
+    "Tooltip": "Antippen wählt das nächste gespeicherte Profil. Umgeschaltet wird, wenn der Kreis voll ist."
+  }
+}
