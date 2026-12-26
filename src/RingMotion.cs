@@ -23,7 +23,6 @@ namespace GpuProfileSwitch
         readonly List<Piece> plan = new List<Piece>();
         double t, x, v;                     // the end of the plan
 
-        public double End { get { return t; } }
         public void Stand(double place) { plan.Clear(); t = double.NegativeInfinity; x = place; v = 0; }
 
         public double At(double now) { Piece p; if (!Find(now, out p)) return x; double s = now - p.T; return Math.Max(0, Math.Min(1, p.X + p.V * s + p.A * s * s / 2)); }
@@ -36,9 +35,8 @@ namespace GpuProfileSwitch
         }
         void Add(double sec, double a) { if (sec <= 0) return; plan.Add(new Piece { T = t, X = x, V = v, A = a }); t += sec; x += v * sec + a * sec * sec / 2; v += a * sec; }
 
-        // slower = percent, see Selection. first = nothing was selected before. full = false: back to empty and stay there, or stop
-        // on the way if that would take too long; the place at End tells which.
-        public void Go(double now, double fillSec, double slower, bool first, bool full)
+        // slower = percent, see Selection. first = nothing was selected before.
+        public void Go(double now, double fillSec, double slower, bool first)
         {
             double place = At(now), speed = Speed(now), end = now + fillSec, turn = now;
             plan.Clear(); t = now; x = place; v = speed;
@@ -49,7 +47,6 @@ namespace GpuProfileSwitch
                 // Around where the way back and the new time meet, as if both ran evenly.
                 double wait = Math.Min(BackSec, .3 * fillSec);
                 turn = now + Math.Max(wait, place * fillSec / (1 + back) * (1 - calm) + wait * calm);
-                double stop = full ? turn : calm > 0 ? now + 2.5 * fillSec * (1 - calm) + wait * calm : double.PositiveInfinity;
                 if (x >= Top) v = Math.Min(0, v);
                 if (v > 0) { double b = Math.Max(a, v * v / 2 / ((Top - x) * (1 - calm) + (1 - x) / 2 * calm)); Add(v / b, -b); v = 0; }
                 // The even speed, less if there is no room for it before the ring is empty.
@@ -57,11 +54,9 @@ namespace GpuProfileSwitch
                 if (v > -even) Add((even + v) / a, -a); else Add((-v - even) / d, d);
                 v = -even;
                 double room = even > 0 ? Math.Max(0, x - even * even / 2 / d) / even : 0;
-                Add(Math.Min(room, Math.Max(0, stop - t - even / d)), 0);
+                Add(Math.Min(room, Math.Max(0, turn - t - even / d)), 0);
                 Add(even / d, d); v = 0; if (x < 1e-6) x = 0;
-                if (!full) { if (calm == 0) x = 0; if (x > 0) Add(stop - t, 0); }
             }
-            if (!full) return;
             Add(turn - t, 0);                           // stands there until then, so quick presses do not make it twitch
             double left = end - t, w = (1 - x) / (left * (1 - Ramp / 2));
             Add(left * Ramp, w / (left * Ramp)); Add(left * (1 - Ramp), 0); t = end; x = 1;

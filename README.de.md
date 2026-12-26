@@ -21,7 +21,7 @@ Sieh, welches gespeicherte Profil auf deiner Grafikkarte liegt, dazu Takt und Sp
 - **Nochmal antippen**, solange sich der Kreis füllt: Das nächste Profil ist gewählt. Die Ziffern rollen auf seinen Takt. Der Kreis bremst, läuft ein Stück zurück und dann weiter, du hast nach dem letzten Tippen also immer die volle Zeit.
 - **Rücklauf langsamer:** Damit stellst du ein, wie schnell der Kreis zurückläuft, vom Fülltempo (0 %) bis zu gar nicht mehr (100 %). Dann bleibt der Kreis beim nächsten Druck stehen und füllt sich von dort zu Ende. Voll ist er immer genau eine Füllzeit nach deinem letzten Druck. Vorgabe sind 25 %.
 - **Kreis voll** (3 Sekunden, einstellbar von 1 bis 10): Das Profil wird geladen, genau einmal.
-- **Wieder beim aktiven Profil:** Der Kreis läuft zurück, es wird nichts umgeschaltet.
+- **Wieder beim aktiven Profil:** Der Kreis bleibt stehen, wird dunkel und verschwindet, es wird nichts umgeschaltet.
 - **Flieger, Kreis und Nummer rot:** Dein Boost-Profil liegt auf der Karte. Solange es nur ausgewählt ist, ist seine Nummer rötlich grau. Welches Profil das ist, legst du in den Einstellungen der Taste fest.
 - **MHz oder Prozent:** Ein Schalter in den Einstellungen zeigt den Takt in Prozent vom Originaltakt, den du einträgst. Das ist nur der Takt, nicht die Leistung in Spielen.
 - **Namen:** Gib jedem Profil in den Einstellungen einen Namen mit bis zu 12 Zeichen, zum Beispiel *Boost* oder *Leise*. Unter *Beim Durchtippen* wählst du, was du beim Auswählen siehst: Takt, Takt und Volt oder den Namen.

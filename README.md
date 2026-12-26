@@ -21,7 +21,7 @@ See which saved profile is on your graphics card, its clock and its voltage, and
 - **Press again** while the ring fills: the next profile is selected. The digits roll to its clock. The ring brakes, runs back a little and then goes on, so you always have the full time after your last press.
 - **Slower return:** set how fast the ring runs back, from the filling speed (0 %) down to no return at all (100 %). Then the ring stops when you press again and fills up from there. It is always full exactly one ring time after your last press. 25 % is the standard.
 - **Ring full** (3 seconds, adjustable from 1 to 10): the profile is applied, exactly once.
-- **Back at the active profile:** the ring runs back, nothing is switched.
+- **Back at the active profile:** the ring stops and fades out where it is, nothing is switched.
 - **Red jet, ring and number:** your boost profile is on the card. While it is only selected, its number is a reddish grey. You choose which profile that is in the key's settings.
 - **MHz or percent:** a switch in the settings shows the clock in percent of the original clock you enter. That is only the clock, not the speed in games.
 - **Names:** give each profile a name of up to 12 characters in the settings, for example *Boost* or *Quiet*. *While choosing* sets what you see while you press through the profiles: the clock, clock and voltage, or the name.

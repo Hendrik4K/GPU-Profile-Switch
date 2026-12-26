@@ -27,19 +27,19 @@ namespace GpuProfileSwitch
                     if (due > 0 && T >= due) { C.Active = next; due = -1; }
                     int p = S.Step(T, C, "bad");
                     if (p != 0) { Sent.Add(p); if (Card) { next = p; due = T + Delay; } }
-                    if (S.Pick != 0 || !S.Moving(T)) last = S.Ring(T) >= 1 || S.Ring(T) == 0 ? -1 : last; if (last >= 0) Jump = Math.Max(Jump, Math.Abs(S.Ring(T) - last)); last = S.Ring(T);
+                    if (S.Pick != 0 || !S.Moving(T)) last = S.Ring(T) >= 1 || S.Ring(T) == 0 ? -1 : last; if (S.LoadAlpha(T) == 0) last = -1; /* not visible any more */ if (last >= 0) Jump = Math.Max(Jump, Math.Abs(S.Ring(T) - last)); last = S.Ring(T);
                 }
             }
             public string Sends { get { return string.Join(",", Sent); } }
         }
 
-        // The movement of the ring, looked at every 5 ms: place and speed must not jump, also not at a press.
+        // The movement of the ring, looked at every 5 ms: place and speed must not jump, also not at a press. Back at the active profile it stands still at once.
         sealed class Fine
         {
             public Selection S = new Selection(); public CardState C = new CardState { Active = 3, Used = 31 }; public double T = 100, Last, PlaceJump, SpeedJump, PressJump, Low = 9, High = -9, SentAt; public int Sends;
             public double X { get { return S.Ring(T); } } public double V { get { return S.RingSpeed(T); } }
             public Fine(double sec, double slower) { S.FillSec = sec; S.Slower = slower; }
-            public void Press() { double x = X, v = V; S.Press(T, C); PressJump = Math.Max(PressJump, Math.Max(Math.Abs(X - x), Math.Abs(V - v))); Last = T; }
+            public void Press() { double x = X, v = V; S.Press(T, C); PressJump = Math.Max(PressJump, Math.Max(Math.Abs(X - x), S.Pick == 0 ? Math.Abs(V) : Math.Abs(V - v))); Last = T; }
             public void Go(double sec)
             {
                 for (int i = (int)Math.Round(sec / .005); i > 0; i--)
@@ -69,12 +69,12 @@ namespace GpuProfileSwitch
             foreach (int sl in new[] { 0, 25, 50 })
             {
                 f = new Fine(4, sl); f.Press(); f.Go(3); f.Press(); f.Go(.5); double even = (1 - sl / 100.0) / 4, off = 0, from = f.X, at = f.T;
-                for (int i = 0; i < 5; i++) { f.Press(); for (int k = 0; k < 10; k++) { f.Go(.03 + i * .005); off = Math.Max(off, Math.Abs(f.V + even)); } }
-                double way = from - f.X, sec = f.T - at; f.Go(3.49); int n0 = f.Sends; f.Go(.02);
-                Is(off < 1e-6 && about(way, even * sec, 1e-6) && f.PressJump < 1e-9 && n0 == 0 && f.Sends == 1, sl + " % slower: six quick presses, always exactly " + (100 - sl) + " % of the even filling speed, full 4 s after the last one");
+                for (int i = 0; i < 2; i++) { f.Press(); for (int k = 0; k < 10; k++) { f.Go(.03 + i * .005); off = Math.Max(off, Math.Abs(f.V + even)); } }
+                double way = from - f.X, sec = f.T - at; f.Go(3.64); int n0 = f.Sends; f.Go(.02);
+                Is(off < 1e-6 && about(way, even * sec, 1e-6) && f.PressJump < 1e-9 && n0 == 0 && f.Sends == 1, sl + " % slower: three quick presses, always exactly " + (100 - sl) + " % of the even filling speed, full 4 s after the last one");
             }
             f = new Fine(4, 25); f.Press(); f.Go(.5); for (int i = 0; i < 3; i++) { f.Press(); f.Go(.4); } Is(f.X == 0 && f.V == 0 && f.Low >= 0 && f.SpeedJump < .02, "empty before the presses end: comes to rest there, does not bounce");
-            f = new Fine(4, 25); for (int i = 0; i < 5; i++) { f.Press(); f.Go(i == 0 ? 2 : .1); } bool pv = f.S.Preview && f.S.Pick == 0; double mid = f.V; f.Go(3); Is(pv && mid < 0 && !f.S.Preview && f.X == 0 && f.Sends == 0 && f.SpeedJump < .02, "back at the active profile: runs back and comes to rest softly");
+            f = new Fine(4, 25); for (int i = 0; i < 5; i++) { f.Press(); if (i < 4) f.Go(i == 0 ? 2 : .1); } bool pv = f.S.Preview && f.S.Pick == 0; double mid = f.X, dim = 1; bool stands = mid > .1; for (int i = 0; i < 9; i++) { f.Go(.05); double l = f.S.LoadAlpha(f.T); stands &= f.X == mid && f.V == 0 && l < dim && f.S.RestAlpha(f.T) == 0; dim = l; } f.Go(.1); bool out1 = !f.S.Preview && f.X == 0 && f.S.LoadAlpha(f.T) == 0; f.Go(.4); Is(pv && stands && dim < .11 && out1 && f.S.RestAlpha(f.T) == 1 && !f.S.Moving(f.T) && f.Sends == 0, "back at the active profile: stops at once, only gets darker, gone after 0.5 s, then the full ring");
             bool full = false; foreach (double at in new[] { 3.5, 3.8, 3.9, 3.95, 3.99 }) { f = new Fine(4, 25); f.Press(); f.Go(at); f.Press(); f.Go(1); full |= f.High >= 1 || f.PlaceJump > .003 || f.Sends > 0; }
             Is(!full, "press just before full: never looks full without switching");
             foreach (double sec in new[] { 1.0, 4, 10 })
@@ -90,11 +90,11 @@ namespace GpuProfileSwitch
             }
             double apart = 0; for (int sl = 0; sl < 100; sl++) { var g1 = new Fine(4, sl); var g2 = new Fine(4, sl + 1); foreach (var g in new[] { g1, g2 }) { g.Press(); g.Go(3); g.Press(); } for (int i = 0; i < 38; i++) { g1.Go(.1); g2.Go(.1); apart = Math.Max(apart, Math.Abs(g1.X - g2.X)); } }
             Is(apart < .03, "from 0 to 100 % without a step: 1 % more or less moves the ring by " + apart.ToString("0.000") + " at most");
-            foreach (int sl in new[] { 75, 95, 99, 100 })
+            foreach (int sl in new[] { 0, 25, 75, 100 })
             {
-                f = new Fine(4, sl); for (int i = 0; i < 5; i++) { f.Press(); f.Go(i == 0 ? 3 : .1); } bool b2 = f.S.Pick == 0 && f.S.Preview; double sec = 0; while (f.S.Preview && sec < 20) { f.Go(.05); sec += .05; } double x2 = f.X, l2 = f.S.LoadAlpha(f.T), q2 = f.S.RestAlpha(f.T); f.Go(1);
+                f = new Fine(4, sl); for (int i = 0; i < 5; i++) { f.Press(); if (i < 4) f.Go(i == 0 ? 3 : .1); } double x3 = f.X; bool b2 = f.S.Pick == 0 && f.S.Preview; double sec = 0; while (f.S.Preview && f.X == x3 && sec < 20) { f.Go(.05); sec += .05; } bool q2 = !f.S.Preview; f.Go(1);
                 bool gone = f.S.LoadAlpha(f.T) == 0 && f.S.RestAlpha(f.T) == 1 && !f.S.Moving(f.T); f.Press(); f.Go(.1);
-                Is(b2 && sec < 7 && l2 > .7 && q2 < .1 && gone && f.Sends == 0 && f.X < .01 && f.SpeedJump < .02, sl + " %, back at the active profile: stops at " + x2.ToString("0.00") + " after " + sec.ToString("0.0") + " s, fades out, nothing switched, the next press starts from empty");
+                Is(b2 && q2 && sec < .56 && gone && f.Sends == 0 && f.X < .01, sl + " %, back at the active profile: stays at " + x3.ToString("0.00") + ", gone after " + sec.ToString("0.0") + " s, nothing switched, the next press starts from empty");
             }
             f = new Fine(4, 0); f.Press(); f.Go(1); f.Press(); f.Go(.6); f.S.Slower = 100; f.Press(); f.Go(3.99); bool sw = f.Low >= 0 && f.Sends == 0; f.Go(.02); Is(sw && f.Sends == 1, "changed from 0 to 100 % while it runs back: comes to rest, full on time");
             var rnd = new Random(11); double place = 0, speed = 0, press = 0, late = 0; bool wrong = false;
@@ -193,9 +193,9 @@ namespace GpuProfileSwitch
 
             r = new Run(); for (int i = 0; i < 3; i++) { r.Press(); r.Go(i == 0 ? 1.2 : .2); }
             double c0 = r.F; r.Press(); double c1 = r.F; int cp = r.S.Pick; r.Go(.4); double c2 = r.F, c3 = r.S.RestAlpha(r.T); double c6 = 0; for (int i = 0; i < 20 && r.F > 0; i++) { r.Go(.1); if (r.F > 0) c6 = Math.Max(c6, r.S.RestAlpha(r.T)); } r.Go(.5); bool cr = r.AtRest; r.Go(8);
-            Is(c1 == c0 && cp == 0 && c2 > 0 && c2 < c0 && c3 == 0 && c6 == 0 && cr && r.Sent.Count == 0 && r.C.Active == 3 && r.Jump < .5, "full round back to P3: ring runs back to empty, then the full ring fades in, nothing is switched");
-            r = new Run(); for (int i = 0; i < 4; i++) { r.Press(); if (i == 0) r.Go(1.5); } r.Go(.6); double d0 = r.F; r.Press(); double d1 = r.F; int dp = r.S.Pick; r.Go(2.9); int dn = r.Sent.Count; r.Go(.2);
-            Is(d0 > 0 && d1 == d0 && dp == 4 && dn == 0 && r.Sends == "4", "press on the way back to P3: turns round, switches 3 s after that press");
+            Is(c1 == c0 && cp == 0 && c0 > 0 && c2 == c0 && c3 == 0 && c6 == 0 && cr && r.Sent.Count == 0 && r.C.Active == 3 && r.Jump < .5, "full round back to P3: ring stands still and fades out, then the full ring fades in, nothing is switched");
+            r = new Run(); for (int i = 0; i < 4; i++) { r.Press(); if (i == 0) r.Go(1.5); } r.Go(.3); double d0 = r.F, d2 = r.S.LoadAlpha(r.T); r.Press(); double d1 = r.F; int dp = r.S.Pick; r.Go(.1); bool d3 = r.S.LoadAlpha(r.T) == 1; r.Go(2.8); int dn = r.Sent.Count; r.Go(.2);
+            Is(d0 > 0 && d1 == d0 && d2 > 0 && d2 < 1 && d3 && dp == 4 && dn == 0 && r.Sends == "4", "press while it fades out at P3: bright again, goes on from there, switches 3 s after that press");
             r = new Run(); for (int i = 0; i < 4; i++) { r.Press(); if (i == 0) r.Go(.6); } r.Go(.8); double q0 = r.S.RestAlpha(r.T); r.Press();
             Is(q0 > 0 && q0 < 1 && r.S.RestAlpha(r.T) == q0 && r.F == 0, "press while the full ring fades in: it fades out again from there, no flash"); r.Go(8); Is(r.Sends == "4" && r.AtRest, "and P4 is switched");
             r = new Run(); r.S.FillSec = 10; r.Press(); r.Go(2.5); r.Press(); r.Go(9.9); int en = r.Sent.Count; r.Go(.3); Is(en == 0 && r.Sends == "1", "10 s filling time: the same, just slower, full after 10 s");
@@ -293,7 +293,7 @@ namespace GpuProfileSwitch
             Is(top(saved(0, 0, true, 0)) == "-/-" && top(saved(725, 1350, true, 600)) == "-/-" && top(new SavedProfile { CoreBoost = 100000 }) == "-/-", "no upper limit, broken curve, no curve at all: no number");
             Is(saved(875, 1935, true, 0).Max.PercentText(1770) == "109", "in percent of the original clock as well");
             r = new Run(); bool p0 = r.S.Preview; r.Press(); bool p1 = r.S.Preview; r.Go(3.2); bool p2 = r.S.Preview && r.C.Active == 3; r.Go(.5); Is(!p0 && p1 && p2 && !r.S.Preview && r.C.Active == 4, "saved values from the press until the card confirms, not only until the ring is full");
-            r = new Run(); for (int i = 0; i < 4; i++) { r.Press(); if (i == 0) r.Go(.6); } bool p3 = r.S.Preview && r.S.Pick == 0; r.Go(.5); p3 &= r.S.Preview; r.Go(.3); Is(p3 && !r.S.Preview, "back at the active profile: saved values while the ring runs back, then live again");
+            r = new Run(); for (int i = 0; i < 4; i++) { r.Press(); if (i == 0) r.Go(.6); } bool p3 = r.S.Preview && r.S.Pick == 0; r.Go(.4); p3 &= r.S.Preview; r.Go(.2); Is(p3 && !r.S.Preview, "back at the active profile: saved values while the ring fades out, then live again");
             r = new Run(); r.Press(); r.Go(1); r.C.Active = 2; r.Go(.1); Is(!r.S.Preview, "changed from outside: live at once");
 
             Console.WriteLine("Preview and measured values");

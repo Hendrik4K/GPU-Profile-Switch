@@ -4,7 +4,7 @@
   "Name": "GPU Profile Switch",
   "Author": "Hendrik4K",
   "Description": "Step through your saved profiles of MSI Afterburner from one key and see the active profile, clock and voltage. Independent project, not made or endorsed by MSI or Elgato.",
-  "Version": "26.12.25.16",
+  "Version": "26.12.27.1",
   "SDKVersion": 3,
   "CodePath": "gpu-profile-switch.exe",
   "Icon": "images/plugin",
