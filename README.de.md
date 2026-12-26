@@ -18,8 +18,8 @@ Sieh, welches gespeicherte Profil auf deiner Grafikkarte liegt, dazu Takt und Sp
 
 - **Antippen** wählt das nächste gespeicherte Profil. Umgeschaltet wird noch nichts: Die Nummer ist grau, der weiße Kreis füllt sich.
 - **Pfeil:** Beim Auswählen steht ein Pfeil an der Stelle des Fliegers. Grün nach oben heißt mehr Takt als beim Profil, das gerade noch zu sehen war, rot nach unten weniger. Der Flieger kommt zurück, sobald das Profil geladen ist oder nichts mehr ausgewählt ist. Ist der Takt gleich oder nicht lesbar, bleibt der Flieger stehen.
-- **Nochmal antippen**, solange sich der Kreis füllt: Das nächste Profil ist gewählt. Die Ziffern rollen auf seinen Takt. Der Kreis bremst, läuft ein Stück zurück und dann weiter, du hast nach dem letzten Tippen also immer die volle Zeit.
-- **Rücklauf langsamer:** Damit stellst du ein, wie schnell der Kreis zurückläuft, vom Fülltempo (0 %) bis zu gar nicht mehr (100 %). Dann bleibt der Kreis beim nächsten Druck stehen und füllt sich von dort zu Ende. Voll ist er immer genau eine Füllzeit nach deinem letzten Druck. Vorgabe sind 25 %.
+- **Nochmal antippen**, solange sich der Kreis füllt: Das nächste Profil ist gewählt. Die Ziffern rollen auf seinen Takt. Du hast nach dem letzten Tippen immer die volle Zeit.
+- **Kreis läuft:** Damit stellst du ein, was der Kreis beim Weitertippen macht: von zurück im Fülltempo (−100 %) über kurz stehen bleiben (0) bis ruhig weiter vorwärts (+100 %). Voll ist er immer genau eine Füllzeit nach deinem letzten Druck. Vorgabe sind −75 %.
 - **Kreis voll** (3 Sekunden, einstellbar von 1 bis 10): Das Profil wird geladen, genau einmal.
 - **Wieder beim aktiven Profil:** Der Kreis bleibt stehen, wird dunkel und verschwindet, es wird nichts umgeschaltet.
 - **Flieger, Kreis und Nummer rot:** Dein Boost-Profil liegt auf der Karte. Solange es nur ausgewählt ist, ist seine Nummer rötlich grau. Welches Profil das ist, legst du in den Einstellungen der Taste fest.

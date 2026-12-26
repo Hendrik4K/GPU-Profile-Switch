@@ -13,7 +13,7 @@ namespace GpuProfileSwitch
         // A key with a clock: every step is one frame of 0.1 s.
         sealed class Run
         {
-            public Selection S = new Selection { Slower = 0 }; public CardState C = new CardState { Active = 3, Used = 15 };
+            public Selection S = new Selection { Flow = -100 }; public CardState C = new CardState { Active = 3, Used = 15 };
             public double T = 100, Jump, Delay = .5; double last = -1; public List<int> Sent = new List<int>(); public bool Card = true;
             double due = -1; int next;
             public double F { get { return S.Ring(T); } }
@@ -38,7 +38,7 @@ namespace GpuProfileSwitch
         {
             public Selection S = new Selection(); public CardState C = new CardState { Active = 3, Used = 31 }; public double T = 100, Last, PlaceJump, SpeedJump, PressJump, Low = 9, High = -9, SentAt; public int Sends;
             public double X { get { return S.Ring(T); } } public double V { get { return S.RingSpeed(T); } }
-            public Fine(double sec, double slower) { S.FillSec = sec; S.Slower = slower; }
+            public Fine(double sec, double flow) { S.FillSec = sec; S.Flow = flow; }
             public void Press() { double x = X, v = V; S.Press(T, C); PressJump = Math.Max(PressJump, Math.Max(Math.Abs(X - x), S.Pick == 0 ? Math.Abs(V) : Math.Abs(V - v))); Last = T; }
             public void Go(double sec)
             {
@@ -60,52 +60,60 @@ namespace GpuProfileSwitch
             string broke = ""; for (double e = -12; e <= 0; e += .02) foreach (double q in new[] { Math.Pow(10, e), 1 - Math.Pow(10, e) }) try { using (Tile.Draw(new TileData { Pick = 4, Active = 3, Arrow = -1, RestAlpha = 0, Progress = q })) { } } catch (Exception) { broke += q + " "; }
             Is(broke == "", "every filling can be drawn, from a trace to almost full" + broke);
             Func<double, double, double, bool> about = (a, b, e) => Math.Abs(a - b) <= e;
-            var f = new Fine(4, 25); f.Press(); var v = new List<double>(); for (int i = 0; i < 39; i++) { f.Go(.1); v.Add(f.V); }
+            var f = new Fine(4, -75); f.Press(); var v = new List<double>(); for (int i = 0; i < 39; i++) { f.Go(.1); v.Add(f.V); }
             bool up = true; for (int i = 1; i < v.Count; i++) up &= v[i] >= v[i - 1] - 1e-9; f.Go(.09); double x1 = f.X; f.Go(.02);
             Is(v[0] < .025 && up && v[38] > .3 && x1 > .99 && x1 < 1 && f.Sends == 1 && about(f.SentAt, 4, .006), "first press: starts slowly, gets faster, full exactly after the filling time");
-            f = new Fine(4, 25); f.Press(); f.Go(2); double y0 = f.X; f.Press(); v.Clear(); for (int i = 0; i < 39; i++) { f.Go(.1); v.Add(f.V); }
+            f = new Fine(4, -75); f.Press(); f.Go(2); double y0 = f.X; f.Press(); v.Clear(); for (int i = 0; i < 39; i++) { f.Go(.1); v.Add(f.V); }
             int turns = 0; for (int i = 1; i < v.Count; i++) if (v[i] > 0 != v[i - 1] > 0) turns++;
             bool brakes = v[0] < .3125 && v[0] > v[1] && v[1] > v[2]; Is(brakes && about(v[5], -.1875, 1e-6) && turns == 2 && v[38] > .25 && f.Sends == 0, "press while it fills: brakes, turns round, runs back evenly, turns round once more");
-            foreach (int sl in new[] { 0, 25, 50 })
+            foreach (int fl in new[] { -100, -75, -50 })
             {
-                f = new Fine(4, sl); f.Press(); f.Go(3); f.Press(); f.Go(.5); double even = (1 - sl / 100.0) / 4, off = 0, from = f.X, at = f.T;
+                f = new Fine(4, fl); f.Press(); f.Go(3); f.Press(); f.Go(.5); double even = -fl / 100.0 / 4, off = 0, from = f.X, at = f.T;
                 for (int i = 0; i < 2; i++) { f.Press(); for (int k = 0; k < 10; k++) { f.Go(.03 + i * .005); off = Math.Max(off, Math.Abs(f.V + even)); } }
                 double way = from - f.X, sec = f.T - at; f.Go(3.64); int n0 = f.Sends; f.Go(.02);
-                Is(off < 1e-6 && about(way, even * sec, 1e-6) && f.PressJump < 1e-9 && n0 == 0 && f.Sends == 1, sl + " % slower: three quick presses, always exactly " + (100 - sl) + " % of the even filling speed, full 4 s after the last one");
+                Is(off < 1e-6 && about(way, even * sec, 1e-6) && f.PressJump < 1e-9 && n0 == 0 && f.Sends == 1, fl + " %: three quick presses, always runs back at exactly " + -fl + " % of the even filling speed, full 4 s after the last one");
             }
-            f = new Fine(4, 25); f.Press(); f.Go(.5); for (int i = 0; i < 3; i++) { f.Press(); f.Go(.4); } Is(f.X == 0 && f.V == 0 && f.Low >= 0 && f.SpeedJump < .02, "empty before the presses end: comes to rest there, does not bounce");
-            f = new Fine(4, 25); for (int i = 0; i < 5; i++) { f.Press(); if (i < 4) f.Go(i == 0 ? 2 : .1); } bool pv = f.S.Preview && f.S.Pick == 0; double mid = f.X, dim = 1; bool stands = mid > .1; for (int i = 0; i < 9; i++) { f.Go(.05); double l = f.S.LoadAlpha(f.T); stands &= f.X == mid && f.V == 0 && l < dim && f.S.RestAlpha(f.T) == 0; dim = l; } f.Go(.1); bool out1 = !f.S.Preview && f.X == 0 && f.S.LoadAlpha(f.T) == 0; f.Go(.4); Is(pv && stands && dim < .11 && out1 && f.S.RestAlpha(f.T) == 1 && !f.S.Moving(f.T) && f.Sends == 0, "back at the active profile: stops at once, only gets darker, gone after 0.5 s, then the full ring");
-            bool full = false; foreach (double at in new[] { 3.5, 3.8, 3.9, 3.95, 3.99 }) { f = new Fine(4, 25); f.Press(); f.Go(at); f.Press(); f.Go(1); full |= f.High >= 1 || f.PlaceJump > .003 || f.Sends > 0; }
+            f = new Fine(4, -75); f.Press(); f.Go(.5); for (int i = 0; i < 3; i++) { f.Press(); f.Go(.4); } Is(f.X == 0 && f.V == 0 && f.Low >= 0 && f.SpeedJump < .02, "empty before the presses end: comes to rest there, does not bounce");
+            f = new Fine(4, -75); for (int i = 0; i < 5; i++) { f.Press(); if (i < 4) f.Go(i == 0 ? 2 : .1); } bool pv = f.S.Preview && f.S.Pick == 0; double mid = f.X, dim = 1; bool stands = mid > .1; for (int i = 0; i < 9; i++) { f.Go(.05); double l = f.S.LoadAlpha(f.T); stands &= f.X == mid && f.V == 0 && l < dim && f.S.RestAlpha(f.T) == 0; dim = l; } f.Go(.1); bool out1 = !f.S.Preview && f.X == 0 && f.S.LoadAlpha(f.T) == 0; f.Go(.4); Is(pv && stands && dim < .11 && out1 && f.S.RestAlpha(f.T) == 1 && !f.S.Moving(f.T) && f.Sends == 0, "back at the active profile: stops at once, only gets darker, gone after 0.5 s, then the full ring");
+            bool full = false; foreach (double at in new[] { 3.5, 3.8, 3.9, 3.95, 3.99 }) { f = new Fine(4, -75); f.Press(); f.Go(at); f.Press(); f.Go(1); full |= f.High >= 1 || f.PlaceJump > .003 || f.Sends > 0; }
             Is(!full, "press just before full: never looks full without switching");
             foreach (double sec in new[] { 1.0, 4, 10 })
             {
-                f = new Fine(sec, 100); f.Press(); f.Go(sec * .6); double p0 = f.X, low = 9; f.Press(); for (int i = 0; i < 60; i++) { double b = f.X; f.Go(sec / 100); low = Math.Min(low, f.X - b); } bool early = f.Sends == 0; f.Go(sec * .4 - .01); early &= f.Sends == 0 && f.X > .97; f.Go(.02);
-                Is(low >= -1e-12 && early && f.Sends == 1 && about(f.SentAt, sec, .0051) && f.PressJump < 1e-9, "100 %, " + sec + " s: never runs back, fills up from there, full exactly after the filling time");
+                f = new Fine(sec, 0); f.Press(); f.Go(sec * .6); double p0 = f.X, low = 9; f.Press(); for (int i = 0; i < 60; i++) { double b = f.X; f.Go(sec / 100); low = Math.Min(low, f.X - b); } bool early = f.Sends == 0; f.Go(sec * .4 - .01); early &= f.Sends == 0 && f.X > .97; f.Go(.02);
+                Is(low >= -1e-12 && early && f.Sends == 1 && about(f.SentAt, sec, .0051) && f.PressJump < 1e-9, "0 %, " + sec + " s: never runs back, fills up from there, full exactly after the filling time");
             }
-            f = new Fine(4, 100); f.Press(); f.Go(2); f.Press(); f.Go(.5); double h0 = f.X; bool still = true; for (int i = 0; i < 6; i++) { f.Press(); f.Go(.3); still &= f.X == h0 && f.V == 0; } f.Go(3.69); Is(still && h0 < .55 && f.Sends == 0, "100 %: quick presses, the ring just stands there"); f.Go(.02); Is(f.Sends == 1 && about(f.SentAt, 4, .0051), "and is full 4 s after the last one");
-            foreach (int sl in new[] { 99, 100 }) foreach (double at in new[] { 3.6, 3.9, 3.99 })
+            f = new Fine(4, 0); f.Press(); f.Go(2); f.Press(); f.Go(.5); double h0 = f.X; bool still = true; for (int i = 0; i < 6; i++) { f.Press(); f.Go(.3); still &= f.X == h0 && f.V == 0; } f.Go(3.69); Is(still && h0 < .55 && f.Sends == 0, "0 %: quick presses, the ring just stands there"); f.Go(.02); Is(f.Sends == 1 && about(f.SentAt, 4, .0051), "and is full 4 s after the last one");
+            foreach (int fl in new[] { -1, 0, 1, 50, 100 }) foreach (double at in new[] { 3.6, 3.9, 3.99 })
             {
-                f = new Fine(4, sl); f.Press(); f.Go(at); double b0 = f.X; for (int i = 0; i < 8; i++) { f.Press(); f.Go(.15); } double b1 = f.X; f.Go(3.83); bool e0 = f.Sends == 0 && f.High < 1; f.Go(.03);
-                Is(e0 && b1 >= b0 - .01 && f.Sends == 1 && about(f.SentAt, 4, .0051), sl + " %, eight quick presses at " + b0.ToString("0.000") + ": never full before the switch, 4 s after the last press");
+                f = new Fine(4, fl); f.Press(); f.Go(at); double b0 = f.X; for (int i = 0; i < 8; i++) { f.Press(); f.Go(.15); } double b1 = f.X; f.Go(3.83); bool e0 = f.Sends == 0 && f.High < 1; f.Go(.03);
+                Is(e0 && b1 >= b0 - .01 && f.Sends == 1 && about(f.SentAt, 4, .0051), fl + " %, eight quick presses at " + b0.ToString("0.000") + ": never full before the switch, 4 s after the last press");
             }
-            double apart = 0; for (int sl = 0; sl < 100; sl++) { var g1 = new Fine(4, sl); var g2 = new Fine(4, sl + 1); foreach (var g in new[] { g1, g2 }) { g.Press(); g.Go(3); g.Press(); } for (int i = 0; i < 38; i++) { g1.Go(.1); g2.Go(.1); apart = Math.Max(apart, Math.Abs(g1.X - g2.X)); } }
-            Is(apart < .03, "from 0 to 100 % without a step: 1 % more or less moves the ring by " + apart.ToString("0.000") + " at most");
-            foreach (int sl in new[] { 0, 25, 75, 100 })
+            double apart = 0; for (int fl = -100; fl < 100; fl++) { var g1 = new Fine(4, fl); var g2 = new Fine(4, fl + 1); foreach (var g in new[] { g1, g2 }) { g.Press(); g.Go(3); g.Press(); } for (int i = 0; i < 38; i++) { g1.Go(.1); g2.Go(.1); apart = Math.Max(apart, Math.Abs(g1.X - g2.X)); } }
+            Is(apart < .03, "from -100 to 100 % without a step: 1 % more or less moves the ring by " + apart.ToString("0.000") + " at most");
+            foreach (int fl in new[] { -100, -75, 0, 50, 100 })
             {
-                f = new Fine(4, sl); for (int i = 0; i < 5; i++) { f.Press(); if (i < 4) f.Go(i == 0 ? 3 : .1); } double x3 = f.X; bool b2 = f.S.Pick == 0 && f.S.Preview; double sec = 0; while (f.S.Preview && f.X == x3 && sec < 20) { f.Go(.05); sec += .05; } bool q2 = !f.S.Preview; f.Go(1);
+                f = new Fine(4, fl); for (int i = 0; i < 5; i++) { f.Press(); if (i < 4) f.Go(i == 0 ? 3 : .1); } double x3 = f.X; bool b2 = f.S.Pick == 0 && f.S.Preview; double sec = 0; while (f.S.Preview && f.X == x3 && sec < 20) { f.Go(.05); sec += .05; } bool q2 = !f.S.Preview; f.Go(1);
                 bool gone = f.S.LoadAlpha(f.T) == 0 && f.S.RestAlpha(f.T) == 1 && !f.S.Moving(f.T); f.Press(); f.Go(.1);
-                Is(b2 && q2 && sec < .56 && gone && f.Sends == 0 && f.X < .01, sl + " %, back at the active profile: stays at " + x3.ToString("0.00") + ", gone after " + sec.ToString("0.0") + " s, nothing switched, the next press starts from empty");
+                Is(b2 && q2 && sec < .56 && gone && f.Sends == 0 && f.X < .01, fl + " %, back at the active profile: stays at " + x3.ToString("0.00") + ", gone after " + sec.ToString("0.0") + " s, nothing switched, the next press starts from empty");
             }
-            f = new Fine(4, 0); f.Press(); f.Go(1); f.Press(); f.Go(.6); f.S.Slower = 100; f.Press(); f.Go(3.99); bool sw = f.Low >= 0 && f.Sends == 0; f.Go(.02); Is(sw && f.Sends == 1, "changed from 0 to 100 % while it runs back: comes to rest, full on time");
+            f = new Fine(4, -100); f.Press(); f.Go(1); f.Press(); f.Go(.6); f.S.Flow = 0; f.Press(); f.Go(3.99); bool sw = f.Low >= 0 && f.Sends == 0; f.Go(.02); Is(sw && f.Sends == 1, "changed from -100 to 0 % while it runs back: comes to rest, full on time");
+            f = new Fine(4, -100); f.Press(); f.Go(1); f.Press(); f.Go(.6); f.S.Flow = 100; f.Press(); f.Go(3.99); sw = f.Low >= 0 && f.Sends == 0; f.Go(.02); Is(sw && f.Sends == 1 && f.SpeedJump < .02, "changed from -100 to 100 % while it runs back: turns round softly, full on time");
+            foreach (int fl in new[] { 10, 50, 100 }) foreach (double sec in new[] { 1.0, 4, 10 })
+            {
+                f = new Fine(sec, fl); f.Press(); f.Go(sec * .6); bool on = true; for (int i = 0; i < 3; i++) { f.Press(); for (int k = 0; k < 20; k++) { double b = f.X; f.Go(sec / 100); on &= f.X > b && f.V > 0; } }     // goes on over all presses, four profiles
+                double left = 1 - f.X; f.Go(sec * .8 - .01); bool e0 = f.Sends == 0 && f.High < 1 && f.X > .97; f.Go(.02);
+                Is(on && left > .15 && e0 && f.Sends == 1 && about(f.SentAt, sec, .0051) && f.PressJump < 1e-9 && f.SpeedJump * sec < .06, fl + " %, " + sec + " s: always goes on forwards, also at every press, never full too early, full exactly after the filling time");
+            }
+            f = new Fine(4, 100); f.Press(); f.Go(2); f.Press(); f.Go(.5); double v1 = f.V; f.Go(1.5); double v2 = f.V; f.Go(1.9); Is(about(v1, v2, .02) && about(v2, f.V, .02), "100 %: after a press the rest fills evenly (" + v1.ToString("0.000") + ", " + v2.ToString("0.000") + ", " + f.V.ToString("0.000") + " per second)");
             var rnd = new Random(11); double place = 0, speed = 0, press = 0, late = 0; bool wrong = false;
             for (int n = 0; n < 800; n++)
             {
-                double sec = new[] { 1, 2, 3, 4, 10 }[rnd.Next(5)]; f = new Fine(sec, n < 400 ? rnd.Next(0, 11) * 5 : new[] { 60, 75, 95, 99, 100 }[n % 5]); int taps = rnd.Next(1, 14);
+                double sec = new[] { 1, 2, 3, 4, 10 }[rnd.Next(5)]; f = new Fine(sec, n < 300 ? rnd.Next(-20, 1) * 5 : n < 600 ? rnd.Next(1, 21) * 5 : new[] { -5, -1, 0, 1, 100 }[n % 5]); int taps = rnd.Next(1, 14);
                 for (int i = 0; i < taps; i++) { f.Press(); f.Go(rnd.Next(1, 180) * .005 * Math.Min(sec, 3)); }
                 bool none = taps % 5 == 0; f.Go(sec + .1); if (f.Sends != (none ? 0 : 1) || f.Low < 0 || f.High > 1) wrong = true;
                 if (!none) late = Math.Max(late, Math.Abs(f.SentAt - sec)); place = Math.Max(place, f.PlaceJump * sec); speed = Math.Max(speed, f.SpeedJump * sec * Math.Min(1, .15 * sec / .4)); press = Math.Max(press, f.PressJump);
             }
-            Is(!wrong && late < .0051, "800 random rounds, 1 to 10 s, 0 to 100 %: one switch at most, exactly one filling time after the last press, always between empty and full");
+            Is(!wrong && late < .0051, "800 random rounds, 1 to 10 s, -100 to 100 %: one switch at most, exactly one filling time after the last press, always between empty and full");
             Is(place < .012 && press < 1e-9 && speed < .06, "and neither place nor speed ever jumps (" + place.ToString("0.0000") + ", " + speed.ToString("0.000") + " in 5 ms)");
         }
 
@@ -200,8 +208,9 @@ namespace GpuProfileSwitch
             Is(q0 > 0 && q0 < 1 && r.S.RestAlpha(r.T) == q0 && r.F == 0, "press while the full ring fades in: it fades out again from there, no flash"); r.Go(8); Is(r.Sends == "4" && r.AtRest, "and P4 is switched");
             r = new Run(); r.S.FillSec = 10; r.Press(); r.Go(2.5); r.Press(); r.Go(9.9); int en = r.Sent.Count; r.Go(.3); Is(en == 0 && r.Sends == "1", "10 s filling time: the same, just slower, full after 10 s");
 
-            Is(new Selection().Slower == 25 && Selection.SlowerFrom("0") == 0 && Selection.SlowerFrom("25") == 25 && Selection.SlowerFrom("50") == 50 && Selection.SlowerFrom("30") == 30 && Selection.SlowerFrom("99") == 99 && Selection.SlowerFrom("100") == 100, "slower return: 25 % as standard, 0 to 100 % are taken over");
-            Is(new[] { "", null, "abc", "-5", "101", "NaN", "Infinity", "True" }.All(x => Selection.SlowerFrom(x) == 25), "missing or invalid: the standard");
+            Is(new Selection().Flow == -75 && new[] { "-100", "-15", "0", "5", "100" }.All(x => Selection.FlowFrom(x, "25") == double.Parse(x)), "flow of the ring: -75 % as standard, -100 to 100 % are taken over");
+            Is(new[] { "", null, "abc", "-101", "101", "NaN", "Infinity", "True" }.All(x => Selection.FlowFrom(x, "") == -75 && Selection.FlowFrom("", x) == -75 && Selection.FlowFrom(x, "85") == -15), "missing or invalid: the standard, or what an older version had saved");
+            Is(Selection.FlowFrom("", "0") == -100 && Selection.FlowFrom("", "25") == -75 && Selection.FlowFrom("", "100") == 0, "saved by an older version: means the same as before");
 
             r = new Run(); r.C.Used = 1 | 4 | 16; r.Press(); int a1 = r.S.Pick; r.Press(); int a2 = r.S.Pick; r.Press();
             Is(a1 == 5 && a2 == 1 && r.S.Pick == 0, "only P1, P3, P5 saved: 3, 5, 1, 3, empty ones are skipped");

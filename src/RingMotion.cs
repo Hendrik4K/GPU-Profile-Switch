@@ -8,8 +8,9 @@ namespace GpuProfileSwitch
     //   press while it fills  → brakes, turns round and runs back at an even speed
     //   more quick presses    → it simply runs on, a press only makes the way back longer
     //   a short stop          → brakes, turns round, starts slowly again
-    // The slower the way back, the more of this is just waiting: above 50 % slower that gets shorter and the rest fills calmly
-    // instead. At 100 % nothing runs back at all, the ring brakes, waits a moment and goes on from there.
+    // The slower the way back, the more of this is just waiting: from a flow of -50 on that gets shorter and the rest fills calmly
+    // instead. At 0 nothing runs back at all, the ring brakes, waits a moment and goes on from there. Above 0 it does not even
+    // stop: it only gets slower and goes on, at 100 so evenly that it needs exactly the new filling time for the rest.
     // Every press makes a new plan out of the place and the speed at that moment: a few pieces of constant acceleration.
     // No clock of its own, like Selection.
     sealed class RingMotion
@@ -35,31 +36,40 @@ namespace GpuProfileSwitch
         }
         void Add(double sec, double a) { if (sec <= 0) return; plan.Add(new Piece { T = t, X = x, V = v, A = a }); t += sec; x += v * sec + a * sec * sec / 2; v += a * sec; }
 
-        // slower = percent, see Selection. first = nothing was selected before.
-        public void Go(double now, double fillSec, double slower, bool first)
+        // flow = percent, see Selection. first = nothing was selected before.
+        public void Go(double now, double fillSec, double flow, bool first)
         {
             double place = At(now), speed = Speed(now), end = now + fillSec, turn = now;
             plan.Clear(); t = now; x = place; v = speed;
             if (!first || x > 0)
             {
-                double back = 1 - slower / 100, calm = Math.Max(0, 1 - 2 * back), u = back / fillSec, a = (1 / (1 - Ramp / 2) / fillSec + u) / Math.Min(BrakeSec, .15 * fillSec), d = Math.Max(back, .25) / fillSec / Math.Min(LandSec, .1 * fillSec);
+                double back = Math.Max(0, -flow / 100), calm = Math.Max(0, 1 - 2 * back), u = back / fillSec, a = (1 / (1 - Ramp / 2) / fillSec + u) / Math.Min(BrakeSec, .15 * fillSec), d = Math.Max(back, .25) / fillSec / Math.Min(LandSec, .1 * fillSec);
                 if (v < 0 && x > 1e-9) d = Math.Max(d, v * v / 2 / x);         // never past empty, also if it was faster before
                 // Around where the way back and the new time meet, as if both ran evenly.
                 double wait = Math.Min(BackSec, .3 * fillSec);
                 turn = now + Math.Max(wait, place * fillSec / (1 + back) * (1 - calm) + wait * calm);
-                if (x >= Top) v = Math.Min(0, v);
-                if (v > 0) { double b = Math.Max(a, v * v / 2 / ((Top - x) * (1 - calm) + (1 - x) / 2 * calm)); Add(v / b, -b); v = 0; }
-                // The even speed, less if there is no room for it before the ring is empty.
-                double even = Math.Min(u, Math.Sqrt(2 * (x + v * v / 2 / a) / (1 / a + 1 / d)));
-                if (v > -even) Add((even + v) / a, -a); else Add((-v - even) / d, d);
-                v = -even;
-                double room = even > 0 ? Math.Max(0, x - even * even / 2 / d) / even : 0;
-                Add(Math.Min(room, Math.Max(0, turn - t - even / d)), 0);
-                Add(even / d, d); v = 0; if (x < 1e-6) x = 0;
+                if (x >= Top && calm < 1) v = Math.Min(0, v);
+                double go = Math.Max(0, flow / 100) * (1 - place) / fillSec;       // how fast it goes on, 0 = brakes to a stop first
+                if (v > go) { double b = Math.Max(a, v * v / 2 / ((Top - x) * (1 - calm) + (1 - x) / 2 * calm)); Add((v - go) / b, -b); v = go; }
+                if (flow > 0)
+                {
+                    if (v < 0) { Add(-v / d, d); v = 0; }
+                    Add((go - v) / a, a); v = go;
+                }
+                else
+                {
+                    // The even speed, less if there is no room for it before the ring is empty.
+                    double even = Math.Min(u, Math.Sqrt(2 * (x + v * v / 2 / a) / (1 / a + 1 / d)));
+                    if (v > -even) Add((even + v) / a, -a); else Add((-v - even) / d, d);
+                    v = -even;
+                    double room = even > 0 ? Math.Max(0, x - even * even / 2 / d) / even : 0;
+                    Add(Math.Min(room, Math.Max(0, turn - t - even / d)), 0);
+                    Add(even / d, d); v = 0; if (x < 1e-6) x = 0;
+                }
             }
             Add(turn - t, 0);                           // stands there until then, so quick presses do not make it twitch
-            double left = end - t, w = (1 - x) / (left * (1 - Ramp / 2));
-            Add(left * Ramp, w / (left * Ramp)); Add(left * (1 - Ramp), 0); t = end; x = 1;
+            double left = end - t, w = ((1 - x) / left - v * Ramp / 2) / (1 - Ramp / 2);
+            Add(left * Ramp, (w - v) / (left * Ramp)); Add(left * (1 - Ramp), 0); t = end; x = 1;
         }
     }
 }

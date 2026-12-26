@@ -7,9 +7,8 @@ namespace GpuProfileSwitch
     // tests can run it with a made-up time (seconds). There are two rings: the one of the active profile, full at rest, and the
     // white one that fills. Neither ever jumps.
     //   press         → next saved profile; the full ring fades out, the white one fills from the top, slowly at first
-    //   press again   → the white ring turns round and runs back for a while, then goes on: it is always full exactly one
-    //                   filling time after the last press, and quick presses take back what had filled before.
-    //                   How it moves: RingMotion
+    //   press again   → the white ring runs back for a while, stands still or goes on slowly, see Flow, then fills up: it is
+    //                   always full exactly one filling time after the last press. How it moves: RingMotion
     //   back at start → nothing left to switch: the white ring stops at once, fades out where it is, then the full one fades in
     //   ring full     → exactly one switch, then wait until the card really shows the profile
     //   the profile changes from outside, the key disappears, the PC is locked, something blocks → selection gone
@@ -17,10 +16,17 @@ namespace GpuProfileSwitch
     {
         public const double OutSec = .26, InSec = .3, StopSec = .5, HintSec = 2.5, ConfirmSec = 8;
         public double FillSec = 3;
-        // How much slower than filling the white ring runs back, in percent, 100 = not at all. The page of the key (settings.html) has the same standard.
-        public const int StandardSlower = 25, MaxSlower = 100;
-        public double Slower = StandardSlower;
-        public static double SlowerFrom(string text) { double v; return double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out v) && v >= 0 && v <= MaxSlower ? v : StandardSlower; }
+        // What the white ring does while one goes on pressing, in percent: -100 = runs back as fast as it fills, 0 = stands still,
+        // 100 = goes on at an even speed. The page of the key (settings.html) has the same standard.
+        public const int StandardFlow = -75;
+        public double Flow = StandardFlow;
+        // slower: from versions before 26.12.27.2, how much slower it runs back, 0 … 100, 100 = not at all.
+        public static double FlowFrom(string flow, string slower)
+        {
+            double v;
+            if (double.TryParse(flow, NumberStyles.Float, CultureInfo.InvariantCulture, out v) && v >= -100 && v <= 100) return v;
+            return double.TryParse(slower, NumberStyles.Float, CultureInfo.InvariantCulture, out v) && v >= 0 && v <= 100 ? v - 100 : StandardFlow;
+        }
         enum Phase { Idle, Fill, Back, Wait }
         Phase phase;
         double t0, fill;            // start of the phase (the last press) and the filling time it began with
@@ -61,7 +67,7 @@ namespace GpuProfileSwitch
             rest = rest.To(0, now, OutSec);
             if (f == 0) ring.Stand(0);
             t0 = now; fill = FillSec; phase = Pick != 0 ? Phase.Fill : Phase.Back;
-            if (Pick != 0) ring.Go(now, fill, Slower, !had);
+            if (Pick != 0) ring.Go(now, fill, Flow, !had);
             else { ring.Stand(f); load = f > 0 ? load.To(0, now, StopSec) : new Fade(0); }      // back at the active profile
         }
 

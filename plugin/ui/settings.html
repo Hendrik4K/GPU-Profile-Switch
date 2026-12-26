@@ -19,7 +19,8 @@ p{margin:6px 0 8px 106px;color:#a8a8a8;line-height:1.45}
 [hidden]{display:none}
 </style></head><body>
 <div class="r"><label for="seconds" data-t="time"></label><input id="seconds" type="range" min="1" max="10" step="1" value="3"><output id="out">3 s</output></div>
-<div class="r"><label for="slower" data-t="slower"></label><input id="slower" type="range" min="0" max="100" step="5" value="25"><output id="slowerout">25 %</output></div>
+<div class="r"><label for="flow" data-t="flow"></label><input id="flow" type="range" min="-100" max="100" step="5" value="-75" list="middle"><datalist id="middle"><option value="0"></option></datalist><output id="flowout"></output></div>
+<p data-t="flownote"></p>
 <div class="r"><label for="boost" data-t="boost"></label><select id="boost"><option value="auto" data-t="auto"></option><option value="0" data-t="none"></option><option value="1">P1</option><option value="2">P2</option><option value="3">P3</option><option value="4">P4</option><option value="5">P5</option></select></div>
 <div class="r"><label for="values" data-t="active"></label><select id="values"><option value="live" data-t="live"></option><option value="max" data-t="max"></option></select></div>
 <p data-t="valuesnote"></p>
@@ -38,7 +39,7 @@ p{margin:6px 0 8px 106px;color:#a8a8a8;line-height:1.45}
 <script>
 const T = {
   en: {
-    time: "Ring time", slower: "Slower return", noreturn: "no return", boost: "Boost profile", auto: "Automatic / none", none: "None", name: n => "Name of P" + n, namesnote: "Optional, up to 12 characters.", choose: "While choosing", byClock: "Clock", byBoth: "Clock and voltage", byName: "Name", after: "Once loaded", valuePreview: "Value preview", introName: "First the clock, then the voltage, then both together.", introClock: "The clock turns in and stays.", introValues: "The name for a moment, then the values.", active: "Active profile", live: "Live readings", max: "Saved maximum", valuesnote: "Clock and voltage of the profile on the card: what the card is doing right now, or the highest clock saved in the profile with its voltage.", display: "Display", showVolt: "Voltage",
+    time: "Ring time", flow: "Ring moves", back: "back", on: "on", stays: "stays", flownote: "What the ring does while you keep pressing: back, stay or go on. It is always full one ring time after your last press.", boost: "Boost profile", auto: "Automatic / none", none: "None", name: n => "Name of P" + n, namesnote: "Optional, up to 12 characters.", choose: "While choosing", byClock: "Clock", byBoth: "Clock and voltage", byName: "Name", after: "Once loaded", valuePreview: "Value preview", introName: "First the clock, then the voltage, then both together.", introClock: "The clock turns in and stays.", introValues: "The name for a moment, then the values.", active: "Active profile", live: "Live readings", max: "Saved maximum", valuesnote: "Clock and voltage of the profile on the card: what the card is doing right now, or the highest clock saved in the profile with its voltage.", display: "Display", showVolt: "Voltage",
     percent: "Clock in percent", original: "Original MHz",
     note: "Percent of the original clock of your card. This is only the clock, not the speed in games. Without a number, the key shows MHz.",
     switching: "Switching", setup: "Set up once", remove: "Remove", ready: "Ready", todo: "Not set up yet",
@@ -50,7 +51,7 @@ const T = {
     e8: "Not confirmed, nothing changed.", e: "That did not work."
   },
   de: {
-    time: "Kreis füllt sich", slower: "Rücklauf langsamer", noreturn: "kein Rücklauf", boost: "Boost-Profil", auto: "Automatisch / keins", none: "Keins", name: n => "Name für P" + n, namesnote: "Freiwillig, bis zu 12 Zeichen.", choose: "Beim Durchtippen", byClock: "Takt", byBoth: "Takt und Volt", byName: "Name", after: "Nach dem Laden", valuePreview: "Wertevorschau", introName: "Erst der Takt, dann die Volt, dann beides zusammen.", introClock: "Der Takt dreht sich herein und bleibt.", introValues: "Einmal kurz der Name, dann die Werte.", active: "Aktives Profil", live: "Live-Werte", max: "Maximalwerte", valuesnote: "Takt und Spannung des geladenen Profils: was die Karte gerade macht oder der gespeicherte Maximaltakt mit seiner Spannung.", display: "Anzeige", showVolt: "Volt",
+    time: "Kreis füllt sich", flow: "Kreis läuft", back: "zurück", on: "vor", stays: "steht", flownote: "Was der Kreis macht, solange du weitertippst: zurück, stehen bleiben oder weiter vor. Voll ist er immer eine Füllzeit nach dem letzten Tippen.", boost: "Boost-Profil", auto: "Automatisch / keins", none: "Keins", name: n => "Name für P" + n, namesnote: "Freiwillig, bis zu 12 Zeichen.", choose: "Beim Durchtippen", byClock: "Takt", byBoth: "Takt und Volt", byName: "Name", after: "Nach dem Laden", valuePreview: "Wertevorschau", introName: "Erst der Takt, dann die Volt, dann beides zusammen.", introClock: "Der Takt dreht sich herein und bleibt.", introValues: "Einmal kurz der Name, dann die Werte.", active: "Aktives Profil", live: "Live-Werte", max: "Maximalwerte", valuesnote: "Takt und Spannung des geladenen Profils: was die Karte gerade macht oder der gespeicherte Maximaltakt mit seiner Spannung.", display: "Anzeige", showVolt: "Volt",
     percent: "Takt in Prozent", original: "Originaltakt in MHz",
     note: "Prozent vom Originaltakt deiner Karte. Das ist nur der Takt, nicht die Leistung in Spielen. Ohne Zahl zeigt die Taste MHz.",
     switching: "Umschalten", setup: "Einmal einrichten", remove: "Entfernen", ready: "Bereit", todo: "Noch nicht eingerichtet",
@@ -66,13 +67,13 @@ let ws, uuid, action, L = T.en;
 const $ = i => document.getElementById(i);
 function send(o) { ws.send(JSON.stringify(o)); }
 function save() {
-  const s = { seconds: +$("seconds").value, slower: +$("slower").value, boost: $("boost").value, values: $("values").value, choose: $("choose").value, valuePreview: $("valuePreview").checked, volt: $("volt").checked, percent: $("percent").checked, original: $("original").value };
+  const s = { seconds: +$("seconds").value, flow: +$("flow").value, boost: $("boost").value, values: $("values").value, choose: $("choose").value, valuePreview: $("valuePreview").checked, volt: $("volt").checked, percent: $("percent").checked, original: $("original").value };
   for (let i = 1; i < 6; i++) s["name" + i] = $("name" + i).value.trim();
   fold();
-  $("out").textContent = s.seconds + " s"; percent();
+  $("out").textContent = s.seconds + " s"; flow();
   send({ event: "setSettings", context: uuid, payload: s });
 }
-function percent() { const v = $("slower").value; $("slowerout").textContent = v === "100" ? L.noreturn : v + " %"; }
+function flow() { const v = +$("flow").value; $("flowout").textContent = v ? (v < 0 ? L.back : L.on) + " " + Math.abs(v) + " %" : L.stays; }
 function fold() {
   const named = [1, 2, 3, 4, 5].some(i => $("name" + i).value.trim() !== "");      // without a name there is nothing to choose
   const by = $("choose").value, volt = $("volt").checked;
@@ -108,12 +109,12 @@ function connectElgatoStreamDeckSocket(port, id, reg, info, act) {
     r.append(l, f); $("names").append(r);
   }
   names([]);
-  $("seconds").value = s.seconds || 3; $("out").textContent = $("seconds").value + " s"; const w = parseFloat(s.slower); $("slower").value = w >= 0 && w <= 100 ? w : 25; percent();
+  $("seconds").value = s.seconds || 3; $("out").textContent = $("seconds").value + " s"; const w = parseFloat(s.flow), o = parseFloat(s.slower); $("flow").value = w >= -100 && w <= 100 ? w : o >= 0 && o <= 100 ? o - 100 : -75; flow();      // slower: from versions before 26.12.27.2
   $("boost").value = s.boost || "auto"; $("values").value = s.values === "max" ? "max" : "live"; $("choose").value = s.choose === "name" || s.choose === "both" ? s.choose : s.voltPreview === true ? "both" : "clock"; $("valuePreview").checked = s.valuePreview !== false; $("volt").checked = s.volt !== false; $("percent").checked = s.percent === true; $("original").value = s.original || ""; fold();
   ws = new WebSocket("ws://127.0.0.1:" + port);
   ws.onopen = () => send({ event: reg, uuid });
   ws.onmessage = m => { const d = JSON.parse(m.data); if (d.event === "sendToPropertyInspector") show(d.payload); };
-  ["seconds", "slower", "boost", "values", "choose", "valuePreview", "volt", "percent", "original"].forEach(k => $(k).addEventListener("input", save));
+  ["seconds", "flow", "boost", "values", "choose", "valuePreview", "volt", "percent", "original"].forEach(k => $(k).addEventListener("input", save));
   ["setup", "remove"].forEach(k => $(k).addEventListener("click", () => send({ event: "sendToPlugin", action, context: uuid, payload: { do: k } })));
 }
 </script></body></html>

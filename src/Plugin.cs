@@ -135,7 +135,7 @@ namespace GpuProfileSwitch
                 Key k; if (!keys.TryGetValue(ctx, out k)) return;
                 double sec; string t = s.TryGetValue("seconds", out o) ? Convert.ToString(o, CultureInfo.InvariantCulture) : "";
                 k.Sel.FillSec = double.TryParse(t, NumberStyles.Float, CultureInfo.InvariantCulture, out sec) ? Math.Max(1, Math.Min(10, sec)) : 3;
-                k.Sel.Slower = Selection.SlowerFrom(s.TryGetValue("slower", out o) ? Convert.ToString(o, CultureInfo.InvariantCulture) : "");
+                k.Sel.Flow = Selection.FlowFrom(s.TryGetValue("flow", out o) ? Convert.ToString(o, CultureInfo.InvariantCulture) : "", s.TryGetValue("slower", out o) ? Convert.ToString(o, CultureInfo.InvariantCulture) : "");
                 k.BoostSetting = s.TryGetValue("boost", out o) ? Convert.ToString(o, CultureInfo.InvariantCulture) : "auto";
                 k.Percent = s.TryGetValue("percent", out o) && o is bool && (bool)o;
                 string choose = s.TryGetValue("choose", out o) ? o as string : null;
