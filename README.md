@@ -19,7 +19,7 @@ See which saved profile is on your graphics card, its clock and its voltage, and
 - **Press** to select the next saved profile. Nothing is switched yet: the number is grey and the white ring fills up.
 - **Arrow:** while you choose, an arrow takes the place of the jet. Green and up means a higher clock than the profile shown just before, red and down a lower one. The jet comes back once the profile is applied or nothing is selected any more. If the clocks are the same or cannot be read, the jet stays.
 - **Press again** while the ring fills: the next profile is selected. The digits roll to its clock. You always have the full time after your last press.
-- **Ring moves:** set what the ring does when you press again, from running back at the filling speed (−100 %) over standing still for a moment (0) to going on evenly (+100 %). It is always full exactly one ring time after your last press. −75 % is the standard.
+- **Ring moves:** set what the ring does when you press again, from running back at the filling speed (−100 %) over standing still for a moment (0) to going on evenly (+100 %). It is always full exactly one ring time after your last press. +15 % is the standard.
 - **Ring full** (3 seconds, adjustable from 1 to 10): the profile is applied, exactly once.
 - **Back at the active profile:** the ring stops and fades out where it is, nothing is switched.
 - **Red jet, ring and number:** your boost profile is on the card. While it is only selected, its number is a reddish grey. You choose which profile that is in the key's settings.

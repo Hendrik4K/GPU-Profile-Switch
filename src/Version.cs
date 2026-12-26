@@ -4,5 +4,5 @@ using System.Reflection;
 [assembly: AssemblyDescription("Stream Deck key for the profiles of MSI Afterburner")]
 [assembly: AssemblyCompany("Hendrik4K")]
 [assembly: AssemblyCopyright("Copyright (c) 2026 Hendrik4K")]
-[assembly: AssemblyVersion("26.12.27.2")]
-[assembly: AssemblyFileVersion("26.12.27.2")]
+[assembly: AssemblyVersion("26.12.27.3")]
+[assembly: AssemblyFileVersion("26.12.27.3")]

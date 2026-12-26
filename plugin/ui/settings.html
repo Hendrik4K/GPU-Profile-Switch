@@ -19,7 +19,7 @@ p{margin:6px 0 8px 106px;color:#a8a8a8;line-height:1.45}
 [hidden]{display:none}
 </style></head><body>
 <div class="r"><label for="seconds" data-t="time"></label><input id="seconds" type="range" min="1" max="10" step="1" value="3"><output id="out">3 s</output></div>
-<div class="r"><label for="flow" data-t="flow"></label><input id="flow" type="range" min="-100" max="100" step="5" value="-75" list="middle"><datalist id="middle"><option value="0"></option></datalist><output id="flowout"></output></div>
+<div class="r"><label for="flow" data-t="flow"></label><input id="flow" type="range" min="-100" max="100" step="5" value="15" list="middle"><datalist id="middle"><option value="0"></option></datalist><output id="flowout"></output></div>
 <p data-t="flownote"></p>
 <div class="r"><label for="boost" data-t="boost"></label><select id="boost"><option value="auto" data-t="auto"></option><option value="0" data-t="none"></option><option value="1">P1</option><option value="2">P2</option><option value="3">P3</option><option value="4">P4</option><option value="5">P5</option></select></div>
 <div class="r"><label for="values" data-t="active"></label><select id="values"><option value="live" data-t="live"></option><option value="max" data-t="max"></option></select></div>
@@ -109,7 +109,7 @@ function connectElgatoStreamDeckSocket(port, id, reg, info, act) {
     r.append(l, f); $("names").append(r);
   }
   names([]);
-  $("seconds").value = s.seconds || 3; $("out").textContent = $("seconds").value + " s"; const w = parseFloat(s.flow), o = parseFloat(s.slower); $("flow").value = w >= -100 && w <= 100 ? w : o >= 0 && o <= 100 ? o - 100 : -75; flow();      // slower: from versions before 26.12.27.2
+  $("seconds").value = s.seconds || 3; $("out").textContent = $("seconds").value + " s"; const w = parseFloat(s.flow), o = parseFloat(s.slower); $("flow").value = w >= -100 && w <= 100 ? w : o >= 0 && o <= 100 ? o - 100 : 15; flow();      // slower: from versions before 26.12.27.2
   $("boost").value = s.boost || "auto"; $("values").value = s.values === "max" ? "max" : "live"; $("choose").value = s.choose === "name" || s.choose === "both" ? s.choose : s.voltPreview === true ? "both" : "clock"; $("valuePreview").checked = s.valuePreview !== false; $("volt").checked = s.volt !== false; $("percent").checked = s.percent === true; $("original").value = s.original || ""; fold();
   ws = new WebSocket("ws://127.0.0.1:" + port);
   ws.onopen = () => send({ event: reg, uuid });

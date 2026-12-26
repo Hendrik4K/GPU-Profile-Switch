@@ -208,8 +208,8 @@ namespace GpuProfileSwitch
             Is(q0 > 0 && q0 < 1 && r.S.RestAlpha(r.T) == q0 && r.F == 0, "press while the full ring fades in: it fades out again from there, no flash"); r.Go(8); Is(r.Sends == "4" && r.AtRest, "and P4 is switched");
             r = new Run(); r.S.FillSec = 10; r.Press(); r.Go(2.5); r.Press(); r.Go(9.9); int en = r.Sent.Count; r.Go(.3); Is(en == 0 && r.Sends == "1", "10 s filling time: the same, just slower, full after 10 s");
 
-            Is(new Selection().Flow == -75 && new[] { "-100", "-15", "0", "5", "100" }.All(x => Selection.FlowFrom(x, "25") == double.Parse(x)), "flow of the ring: -75 % as standard, -100 to 100 % are taken over");
-            Is(new[] { "", null, "abc", "-101", "101", "NaN", "Infinity", "True" }.All(x => Selection.FlowFrom(x, "") == -75 && Selection.FlowFrom("", x) == -75 && Selection.FlowFrom(x, "85") == -15), "missing or invalid: the standard, or what an older version had saved");
+            Is(new Selection().Flow == 15 && new[] { "-100", "-15", "0", "5", "100" }.All(x => Selection.FlowFrom(x, "25") == double.Parse(x)), "flow of the ring: 15 % as standard, -100 to 100 % are taken over");
+            Is(new[] { "", null, "abc", "-101", "101", "NaN", "Infinity", "True" }.All(x => Selection.FlowFrom(x, "") == 15 && Selection.FlowFrom("", x) == 15 && Selection.FlowFrom(x, "85") == -15), "missing or invalid: the standard, or what an older version had saved");
             Is(Selection.FlowFrom("", "0") == -100 && Selection.FlowFrom("", "25") == -75 && Selection.FlowFrom("", "100") == 0, "saved by an older version: means the same as before");
 
             r = new Run(); r.C.Used = 1 | 4 | 16; r.Press(); int a1 = r.S.Pick; r.Press(); int a2 = r.S.Pick; r.Press();

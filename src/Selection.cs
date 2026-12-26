@@ -18,7 +18,7 @@ namespace GpuProfileSwitch
         public double FillSec = 3;
         // What the white ring does while one goes on pressing, in percent: -100 = runs back as fast as it fills, 0 = stands still,
         // 100 = goes on at an even speed. The page of the key (settings.html) has the same standard.
-        public const int StandardFlow = -75;
+        public const int StandardFlow = 15;
         public double Flow = StandardFlow;
         // slower: from versions before 26.12.27.2, how much slower it runs back, 0 … 100, 100 = not at all.
         public static double FlowFrom(string flow, string slower)
